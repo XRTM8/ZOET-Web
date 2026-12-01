@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0A0B0E">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <title>ZOET</title>
@@ -12,15 +12,15 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=3.0.0">
-  <script src="web-gateway.js?v=3.0.0"></script>
+  <link rel="stylesheet" href="styles.css?v=4.0.0">
+  <script src="web-gateway.js?v=4.0.0"></script>
 </head>
 <body>
 <div class="app-frame" id="appFrame">
   <header class="top-nav">
     <div class="top-nav-inner">
       <button class="nav-brand" id="brandBtn" aria-label="ZOET">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4.5 5.5H19.5L4.5 18.5H19.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19.5" cy="5.5" r="2" fill="#E53935"/></svg></span>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5.5 6.5H15.5L13.5 9H5.5C4.67 9 4 8.33 4 7.5C4 6.67 4.67 6.5 5.5 6.5Z" fill="#F5F6F8"/><path d="M10.5 15H18.5C19.33 15 20 15.67 20 16.5C20 17.33 19.33 17.5 18.5 17.5H8.5L10.5 15Z" fill="#F5F6F8"/><path d="M15.5 6.5H18.5L8.5 17.5H5.5L15.5 6.5Z" fill="#E02447"/><path d="M18.2 3.8L20.2 5.8L18.2 7.8L16.2 5.8Z" fill="#FFFFFF"/><path d="M18.2 4.6L19.4 5.8L18.2 7L17 5.8Z" fill="#FFB3C1"/></svg></span>
         <span class="brand-text">ZOET</span>
       </button>
       <nav class="catalogue-tabs" id="catalogueTabs" aria-label="الأقسام">
@@ -54,37 +54,32 @@
         <button class="win-btn fullscreen-toggle-btn" id="fullscreenToggleBtn" title="ملء الشاشة (F11)" aria-label="ملء الشاشة">
           <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
         </button>
-        <div class="desktop-window-controls hidden" id="desktopWindowControls" aria-label="التحكم بالنافذة">
-          <button class="win-btn" id="winMinimizeBtn" title="تصغير" aria-label="تصغير">
-            <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 12h12"/></svg>
-          </button>
-          <button class="win-btn" id="winMaximizeBtn" title="تكبير / استعادة" aria-label="تكبير">
-            <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.8"/></svg>
-          </button>
-          <button class="win-btn win-close" id="winCloseBtn" title="إغلاق" aria-label="إغلاق">
-            <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/></svg>
-          </button>
-        </div>
       </div>
     </div>
   </header>
 
   <main class="content-canvas" id="contentCanvas">
-    <section class="source-switcher hidden" id="sourceSwitcher" aria-label="المصادر">
-      <span class="source-label">المصادر</span>
-      <div class="source-options">
-        <button class="source-option active" data-source="all" aria-pressed="true">الكل</button>
-        <button class="source-option" data-source="krmzi" aria-pressed="false">قرمزي</button>
-        <button class="source-option" data-source="cinemana" aria-pressed="false">سينمانا</button>
-      </div>
-    </section>
-
     <p id="bootStatus" class="boot-status" role="status">جاري تشغيل ZOET…</p>
 
     <section class="feed-section" id="seriesSection">
       <div class="section-headline">
         <h1 id="catalogueTitle">المسلسلات</h1>
         <span id="seriesCountSub" class="headline-muted"></span>
+      </div>
+      <div class="catalog-filter-bar" id="catalogFilterBar" aria-label="تصفية المكتبة">
+        <div class="filter-pill-group" role="group" aria-label="نوع الترجمة">
+          <button class="filter-pill active" data-filter-edition="all" aria-pressed="true">الكل</button>
+          <button class="filter-pill" data-filter-edition="original" aria-pressed="false">مترجم</button>
+          <button class="filter-pill" data-filter-edition="dubbed" aria-pressed="false">مدبلج</button>
+        </div>
+        <select class="filter-select" id="genreFilterSelect" aria-label="التصنيف">
+          <option value="all">كل التصنيفات</option>
+        </select>
+        <select class="filter-select" id="sortFilterSelect" aria-label="الترتيب">
+          <option value="default">الافتراضي</option>
+          <option value="year_desc">الأحدث أولاً</option>
+          <option value="title_asc">أبجدياً</option>
+        </select>
       </div>
       <div id="continueStrip" class="continue-strip hidden"></div>
       <div class="media-grid" id="seriesGrid"></div>
@@ -95,11 +90,10 @@
     </section>
 
     <section class="offline-card hidden" id="offlineState">
-      <h3 id="offlineTitle">تعذّر الوصول إلى المصادر</h3>
+      <h3 id="offlineTitle">تعذّر الوصول إلى سينمانا</h3>
       <p id="offlineDesc">تحقّق من الاتصال وأعد المحاولة. توفّر سينمانا يعتمد على مزوّد الإنترنت.</p>
       <div class="offline-actions">
         <button class="btn-retry" id="retryBtn">إعادة المحاولة</button>
-        <button class="btn-retry secondary hidden" id="switchToSeriesBtn">عرض مسلسلات قرمزي</button>
       </div>
     </section>
 
@@ -167,6 +161,24 @@
               <button class="source-option active" data-pref-source="cinemana" aria-pressed="true">مفعّل</button>
             </div>
           </div>
+
+          <div class="settings-row web-server-row hidden" id="webServerSettingsRow">
+            <div class="settings-row-info">
+              <span class="settings-row-ico" aria-hidden="true">
+                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18"/></svg>
+              </span>
+              <div>
+                <h3>خادم الويب المخصص</h3>
+                <p>رابط وسيط اختياري عند التشغيل على متصفح خارج الشبكة المحلية.</p>
+                <p id="serverStatusMsg" class="server-status-msg"></p>
+              </div>
+            </div>
+            <div class="server-input-group">
+              <input id="serverUrlInput" type="url" class="server-url-input" placeholder="https://example.com" aria-label="رابط خادم الويب">
+              <button class="btn-retry" id="saveServerBtn" type="button">حفظ</button>
+              <button class="btn-retry secondary" id="testServerBtn" type="button">اختبار</button>
+            </div>
+          </div>
         </div>
 
         <div class="settings-section-label">البيانات والنسخ الاحتياطي</div>
@@ -220,7 +232,7 @@
               </span>
               <div>
                 <h3>إصدار ZOET</h3>
-                <p id="installedVersionText">v3.6.0</p>
+                <p id="installedVersionText">v3.7.4</p>
               </div>
             </div>
             <button class="check-update-btn" id="manualCheckUpdateBtn">
@@ -415,7 +427,7 @@
               <span>الحلقات</span>
             </button>
             <button class="action-capsule edition-capsule-button" id="playerEditionBtn" aria-label="التبديل بين المدبلج والمترجم" title="التبديل بين المدبلج والمترجم">
-              <span id="playerEditionIcon" class="capsule-icon">🎙️</span>
+              <span id="playerEditionIcon" class="capsule-icon"></span>
               <span id="playerEditionLabel">المدبلج</span>
             </button>
             <div class="bar-circle-dock">
@@ -441,7 +453,6 @@
       </div>
     </div>
     <input type="file" id="subFileInput" accept=".srt,.vtt,text/vtt" class="hidden">
-    <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden">
 
     <div class="player-sub-drawer">
       <div class="drawer-topline">
@@ -473,121 +484,13 @@
     </div>
   </div>
 
+  <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden">
   <p class="app-toast hidden" id="appToast" role="status"></p>
 </div>
-<script>
-  // Automatic Infinite Scroll Handler
-  (function() {
-    function initInfiniteScroll() {
-      const checkAndTrigger = (btn) => {
-        if (!btn || btn.disabled || btn.classList.contains('hidden')) return;
-        if (btn.id === 'loadMoreSeriesBtn') {
-          const sec = document.getElementById('seriesSection');
-          if (!sec || sec.classList.contains('hidden')) return;
-        }
-        const txt = (btn.textContent || '').trim();
-        if (!txt || txt.includes('إعادة') || txt.includes('المحاولة') || txt.includes('جاري')) return;
-        btn.click();
-      };
-
-      const canvas = document.getElementById('contentCanvas');
-      const seriesBtn = document.getElementById('loadMoreSeriesBtn');
-      const seriesGrid = document.getElementById('seriesGrid');
-
-      const searchArea = document.getElementById('searchScrollArea');
-      const searchBtn = document.getElementById('loadMoreSearchBtn');
-      const searchGrid = document.getElementById('searchGrid');
-
-      if ('IntersectionObserver' in window) {
-        if (canvas && seriesBtn) {
-          const obs = new IntersectionObserver((entries) => {
-            entries.forEach(e => { if (e.isIntersecting) checkAndTrigger(seriesBtn); });
-          }, { root: canvas, rootMargin: '280px 0px', threshold: 0.01 });
-          obs.observe(seriesBtn);
-        }
-
-        if (searchArea && searchBtn) {
-          const obsSearch = new IntersectionObserver((entries) => {
-            entries.forEach(e => { if (e.isIntersecting) checkAndTrigger(searchBtn); });
-          }, { root: searchArea, rootMargin: '280px 0px', threshold: 0.01 });
-          obsSearch.observe(searchBtn);
-        }
-      }
-
-      if (canvas && seriesBtn) {
-        let scrollPending = false;
-        let lastScrollTop = 0;
-        const dockWrap = document.getElementById('floatingDockWrap');
-        canvas.addEventListener('scroll', () => {
-          if (scrollPending) return;
-          scrollPending = true;
-          requestAnimationFrame(() => {
-            scrollPending = false;
-            const curTop = canvas.scrollTop;
-            const remaining = canvas.scrollHeight - curTop - canvas.clientHeight;
-            if (dockWrap && window.innerWidth < 620) {
-              const view = document.documentElement.getAttribute('data-view');
-              const inCatalog = view === 'series' || view === 'movies';
-              if (!inCatalog || curTop < 60 || remaining < 160 || curTop - lastScrollTop < -8) {
-                dockWrap.classList.remove('dock-scroll-hidden');
-              } else if (curTop > 140 && curTop - lastScrollTop > 12) {
-                dockWrap.classList.add('dock-scroll-hidden');
-              }
-            }
-            lastScrollTop = curTop;
-            if (remaining < 350) {
-              checkAndTrigger(seriesBtn);
-            }
-          });
-        }, { passive: true });
-      }
-
-      if (searchArea && searchBtn) {
-        let searchScrollPending = false;
-        searchArea.addEventListener('scroll', () => {
-          if (searchScrollPending) return;
-          searchScrollPending = true;
-          requestAnimationFrame(() => {
-            searchScrollPending = false;
-            if (searchArea.scrollHeight - searchArea.scrollTop - searchArea.clientHeight < 350) {
-              checkAndTrigger(searchBtn);
-            }
-          });
-        }, { passive: true });
-      }
-
-      if (seriesGrid && canvas && seriesBtn && 'MutationObserver' in window) {
-        const gridObs = new MutationObserver(() => {
-          if (canvas.scrollHeight > canvas.clientHeight + 120 &&
-              canvas.scrollHeight - canvas.scrollTop - canvas.clientHeight < 200) {
-            checkAndTrigger(seriesBtn);
-          }
-        });
-        gridObs.observe(seriesGrid, { childList: true });
-      }
-
-      if (searchGrid && searchArea && searchBtn && 'MutationObserver' in window) {
-        const searchGridObs = new MutationObserver(() => {
-          if (searchArea.scrollHeight > searchArea.clientHeight + 120 &&
-              searchArea.scrollHeight - searchArea.scrollTop - searchArea.clientHeight < 200) {
-            checkAndTrigger(searchBtn);
-          }
-        });
-        searchGridObs.observe(searchGrid, { childList: true });
-      }
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initInfiniteScroll);
-    } else {
-      initInfiniteScroll();
-    }
-  })();
-</script>
 <script src="vendor/hls/hls.min.js" defer></script>
 <script type="module">
-import init from './wasm/otium_ui.js?v=3.0.0';
-init({ module_or_path: './wasm/otium_ui_bg.wasm?v=3.0.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
+import init from './wasm/otium_ui.js?v=4.0.0';
+init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.0.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
 </script>
 </body>
 </html>

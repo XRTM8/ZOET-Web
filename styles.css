@@ -1,23 +1,28 @@
 /* ZOET — AMOLED glass surfaces and high-performance device layouts. */
 :root {
   --bg-core: #000000;
-  --bg-surface: #07080a;
-  --bg-elevated: #0f1115;
-  --bg-glass: rgba(10, 12, 16, 0.75);
-  --bg-glass-dock: rgba(0, 0, 0, 0.88);
-  --text-main: #f0f2f5;
-  --text-sub: #b8bcc6;
-  --text-dim: #7d838f;
-  --accent: #e2e5eb;
-  --accent-soft: rgba(226, 229, 235, 0.1);
-  --accent-glow: rgba(255, 255, 255, 0.12);
-  --accent-gradient: #e2e5eb;
+  --bg-studio: #0A0B0E;
+  --bg-surface: #14151B;
+  --bg-elevated: #1E2028;
+  --bg-active: #282A36;
+  --bg-glass: rgba(10, 11, 14, 0.85);
+  --bg-glass-dock: rgba(10, 11, 14, 0.88);
+  --text-main: #F5F6F8;
+  --text-sub: #A1A3AF;
+  --text-dim: #636674;
+  --accent: #9E1B42;
+  --accent-crimson: #E02447;
+  --accent-deep: #72142B;
+  --accent-warm: #8B1538;
+  --accent-soft: rgba(158, 27, 66, 0.16);
+  --accent-glow: rgba(158, 27, 66, 0.42);
+  --accent-gradient: linear-gradient(135deg, #9E1B42 0%, #E02447 100%);
   --line-subtle: rgba(255, 255, 255, 0.08);
-  --line-hover: rgba(255, 255, 255, 0.2);
+  --line-hover: rgba(255, 255, 255, 0.14);
   --radius-xs: 8px;
   --radius-sm: 12px;
   --radius-md: 16px;
-  --radius-lg: 18px;
+  --radius-lg: 20px;
   --ease-spring: cubic-bezier(.2,.7,.2,1);
   --ease-bounce: var(--ease-spring);
   --safe-top: env(safe-area-inset-top, 0px);
@@ -936,8 +941,8 @@ video::cue { font-family: 'Tajawal', sans-serif; font-size: 90%; background: var
   display: flex;
   flex-direction: column;
   background: rgba(13, 16, 24, 0.94);
-  backdrop-filter: blur(36px) saturate(160%);
-  -webkit-backdrop-filter: blur(36px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
   border-radius: 22px 22px 0 0;
   padding: 14px 22px calc(20px + var(--safe-bottom));
   gap: 12px;
@@ -1957,9 +1962,9 @@ html[data-display='tv'] .series-edition-tab:focus {
   gap: 3px;
   padding: 5px;
   border-radius: 999px;
-  background: rgba(10, 12, 18, 0.82);
-  backdrop-filter: blur(32px) saturate(160%);
-  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  background: rgba(10, 12, 18, 0.88);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 48px rgba(0, 0, 0, 0.8);
   max-width: calc(100vw - 80px);
@@ -2027,9 +2032,9 @@ html[data-display='tv'] .series-edition-tab:focus {
   place-items: center;
   flex-shrink: 0;
   color: #d1d5db;
-  background: rgba(11, 13, 19, 0.74);
-  backdrop-filter: blur(28px) saturate(145%);
-  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  background: rgba(11, 13, 19, 0.84);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 46px rgba(0, 0, 0, 0.78);
   transition: color .18s ease, background .18s ease, transform .15s ease;
@@ -2436,16 +2441,20 @@ html[data-display='tv'] .series-edition-tab:focus {
 
 @supports (backdrop-filter: blur(1px)) {
   .top-nav {
-    backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(130%);
   }
   .sheet-panel {
-    backdrop-filter: blur(20px) saturate(120%);
+    backdrop-filter: blur(16px) saturate(120%);
   }
 }
 @supports (content-visibility: auto) {
   .series-tile {
     content-visibility: auto;
-    contain-intrinsic-size: auto 270px;
+    contain-intrinsic-size: 180px 300px;
+  }
+  .episode-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 76px;
   }
 }
 
@@ -2674,8 +2683,8 @@ html[data-display='desktop'] .sheet-panel {
   border-radius: 20px !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 32px 80px rgba(0, 0, 0, 0.85) !important;
-  background: rgba(15, 17, 24, 0.95) !important;
-  backdrop-filter: blur(32px) !important;
+  background: rgba(15, 17, 24, 0.96) !important;
+  backdrop-filter: blur(16px) !important;
 }
 html[data-display='desktop'] .sheet-content:has(.series-detail-hero) {
   display: grid !important;
@@ -3512,7 +3521,7 @@ html[data-display='tv'] .sheet-pill {
 }
 
 /* TV Series Detail Two-Pane Architecture */
-html[data-display='tv'] .sheet-content {
+html[data-display='tv'] .sheet-content:has(.series-detail-hero) {
   display: flex !important;
   flex-direction: row !important;
   gap: 32px !important;
@@ -4400,6 +4409,343 @@ html[data-display='tv'] .search-clear-btn {
   height: 44px;
   min-width: 44px;
   min-height: 44px;
+}
+
+/* ==========================================================================
+   Athar Studio Visual Identity — Pure AMOLED + Velvet Burgundy Luxury Accent
+   ========================================================================== */
+body {
+  background: var(--bg-core);
+  color: var(--text-main);
+}
+.top-nav {
+  background: var(--bg-glass);
+  border-bottom: 1px solid var(--line-subtle);
+}
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: radial-gradient(circle at center, rgba(158, 27, 66, 0.28) 0%, #070204 75%);
+  border: 1px solid rgba(158, 27, 66, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), 0 0 12px rgba(158, 27, 66, 0.18);
+}
+.brand-mark svg {
+  width: 17px;
+  height: 17px;
+}
+.catalogue-tabs,
+.source-options,
+.search-filter-pills {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-subtle);
+}
+.catalogue-tabs button.active,
+.source-option.active {
+  color: var(--text-main);
+  background: rgba(158, 27, 66, 0.26);
+  border: 1px solid rgba(158, 27, 66, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 12px rgba(158, 27, 66, 0.18);
+}
+.search-filter-pill.active {
+  background: var(--accent);
+  color: var(--text-main);
+}
+.desktop-search-container input {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-subtle);
+}
+.desktop-search-container input:hover {
+  background: var(--bg-elevated);
+  border-color: var(--line-hover);
+}
+.desktop-search-container input:focus {
+  background: var(--bg-studio);
+  border-color: var(--accent-glow);
+}
+.poster-frame {
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-studio) 100%);
+  border: 1px solid var(--line-subtle);
+}
+@media (hover: hover) and (pointer: fine) {
+  .series-tile:hover .poster-frame {
+    border-color: var(--accent-glow);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(158, 27, 66, 0.24);
+  }
+  .series-tile:hover .series-tile-title {
+    color: var(--accent-crimson);
+  }
+}
+.glass-dock {
+  background: var(--bg-glass);
+  border: 1px solid var(--line-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 48px rgba(0, 0, 0, 0.85);
+}
+.dock-pill {
+  color: var(--text-dim);
+}
+.dock-pill:hover {
+  color: var(--text-main);
+  background: var(--bg-elevated);
+}
+.dock-pill.active {
+  color: var(--accent-crimson);
+  background: rgba(158, 27, 66, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(158, 27, 66, 0.38);
+}
+.dock-search-fab {
+  background: var(--bg-glass);
+  border: 1px solid var(--line-subtle);
+  color: var(--text-main);
+}
+.dock-search-fab:hover {
+  background: var(--bg-elevated);
+  border-color: var(--accent-glow);
+  color: var(--accent-crimson);
+}
+.sheet-panel {
+  background: var(--bg-studio);
+  border-top: 1px solid var(--line-subtle);
+}
+.series-detail-hero {
+  background: linear-gradient(180deg, #220810 0%, var(--bg-surface) 100%);
+}
+.series-detail-shade {
+  background: linear-gradient(0deg, rgba(10, 11, 14, 0.98) 0%, rgba(10, 11, 14, 0.65) 55%, rgba(34, 8, 16, 0.25) 100%);
+}
+.series-source-tag,
+.sheet-pill.direct,
+.btn-retry,
+.check-update-btn.success {
+  color: var(--accent-crimson);
+}
+.episode-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-subtle);
+  border-radius: 14px;
+}
+.episode-card.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-glow);
+}
+.episode-card.active .episode-play {
+  background: var(--accent);
+  border-color: var(--accent-crimson);
+  color: var(--text-main);
+}
+.episode-card.active .episode-copy small,
+.episode-card.active .episode-number {
+  color: var(--accent-crimson);
+}
+.settings-group,
+.offline-card,
+.library-empty-state,
+.search-recovery-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-subtle);
+  border-radius: 16px;
+}
+.settings-row {
+  border-bottom: 1px solid var(--line-subtle);
+}
+.settings-row-btn:hover {
+  background: var(--bg-elevated);
+}
+.settings-row-ico {
+  background: var(--accent-soft);
+  border: 1px solid rgba(158, 27, 66, 0.35);
+  color: var(--accent-crimson);
+}
+.settings-select,
+.settings-btn {
+  background: var(--bg-elevated);
+  border: 1px solid var(--line-subtle);
+}
+.settings-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent-crimson);
+  color: var(--text-main);
+}
+.segment-btn.active {
+  color: var(--text-main);
+  border-bottom-color: var(--accent-crimson);
+}
+.spinner-ring {
+  border-top-color: var(--accent-crimson);
+}
+.search-chip {
+  background: var(--bg-surface);
+  border: 1px solid var(--line-subtle);
+}
+.search-chip:hover,
+.search-chip:focus-visible {
+  background: var(--accent-soft);
+  border-color: var(--accent-glow);
+}
+html[data-display='tv'] .series-tile:focus .poster-frame,
+html[data-display='tv'] .episode-card:focus,
+html[data-display='tv'] .tv-nav-btn:focus,
+html[data-display='tv'] .source-option:focus,
+html[data-display='tv'] .filter-pill:focus,
+html[data-display='tv'] .filter-select:focus,
+html[data-display='tv'] .catalogue-tabs button:focus {
+  outline: 2px solid var(--accent-crimson);
+  outline-offset: 2px;
+}
+
+/* Catalog Filter Bar */
+.catalog-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.filter-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-subtle);
+}
+.filter-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.filter-pill:hover {
+  color: var(--text-main);
+}
+.filter-pill.active {
+  background: var(--accent-crimson);
+  color: #ffffff;
+}
+.filter-select {
+  appearance: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line-subtle);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-select option {
+  background: #0c0e13;
+  color: #f4f5f3;
+}
+
+/* Poster & Episode Progress Bars */
+.poster-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: 4;
+}
+.poster-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-crimson);
+  border-radius: 0 2px 2px 0;
+}
+.ep-progress-track {
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.ep-progress-fill {
+  height: 100%;
+  background: var(--accent-crimson);
+  border-radius: 999px;
+}
+
+/* Rich Details Metadata */
+.detail-genres-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+.detail-genre-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line-subtle);
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 600;
+}
+.detail-cast-line {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-sub);
+  margin: 4px 0 8px;
+}
+
+/* OTA Download Progress */
+.ota-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-subtle);
+}
+.ota-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.ota-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--accent-crimson);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+/* Web Custom Server Settings */
+.web-server-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.server-input-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.server-url-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line-subtle);
+  color: var(--text-main);
+  font-size: 13px;
+  direction: ltr;
+}
+.server-status-msg {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-sub);
 }
 
 
