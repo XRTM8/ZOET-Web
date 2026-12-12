@@ -12,8 +12,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=4.0.0">
-  <script src="web-gateway.js?v=4.0.0"></script>
+  <link rel="stylesheet" href="styles.css?v=4.0.2">
+  <script src="web-gateway.js?v=4.0.2"></script>
 </head>
 <body>
 <div class="app-frame" id="appFrame">
@@ -232,7 +232,7 @@
               </span>
               <div>
                 <h3>إصدار ZOET</h3>
-                <p id="installedVersionText">v3.7.4</p>
+                <p id="installedVersionText">v4.0.2</p>
               </div>
             </div>
             <button class="check-update-btn" id="manualCheckUpdateBtn">
@@ -489,8 +489,8 @@
 </div>
 <script src="vendor/hls/hls.min.js" defer></script>
 <script type="module">
-import init from './wasm/otium_ui.js?v=4.0.0';
-init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.0.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
+import init from './wasm/otium_ui.js?v=4.0.2';
+init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.0.2' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
 </script>
 </body>
 </html>
