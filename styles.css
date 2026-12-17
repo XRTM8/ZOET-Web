@@ -4874,3 +4874,73 @@ body, .app-frame, .content-canvas {
     gap: 24px 16px !important;
   }
 }
+
+/* === 100% ZOETX Mobile Layout Match === */
+.poster-type-badge {
+  display: none !important;
+}
+.library-header-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 14px !important;
+}
+.library-settings-btn {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #F5F5F5;
+  background: transparent;
+  cursor: pointer;
+}
+.library-settings-btn:hover {
+  background: #161616;
+}
+@media (max-width: 767px) {
+  .top-nav {
+    background: #000000 !important;
+    border-bottom: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .brand-mark,
+  .download-app-btn {
+    display: none !important;
+  }
+  .brand-text {
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.4px !important;
+    color: #F5F5F5 !important;
+  }
+  .glass-dock-wrap {
+    justify-content: center !important;
+    padding: 0 16px calc(12px + var(--safe-bottom)) !important;
+  }
+  .glass-dock {
+    width: 100% !important;
+    max-width: 380px !important;
+    padding: 5px !important;
+    border-radius: 28px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+  }
+  .dock-pill {
+    flex: 1 1 0 !important;
+    flex-direction: row !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 6px !important;
+    height: 42px !important;
+    padding: 0 12px !important;
+    border-radius: 22px !important;
+  }
+  .dock-label {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }
+}
