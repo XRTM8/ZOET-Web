@@ -1,24 +1,24 @@
 /* ZOET — AMOLED glass surfaces and high-performance device layouts. */
 :root {
   --bg-core: #000000;
-  --bg-studio: #0A0B0E;
-  --bg-surface: #14151B;
-  --bg-elevated: #1E2028;
-  --bg-active: #282A36;
-  --bg-glass: rgba(10, 11, 14, 0.85);
-  --bg-glass-dock: rgba(10, 11, 14, 0.88);
-  --text-main: #F5F6F8;
-  --text-sub: #A1A3AF;
-  --text-dim: #636674;
-  --accent: #9E1B42;
-  --accent-crimson: #E02447;
-  --accent-deep: #72142B;
-  --accent-warm: #8B1538;
-  --accent-soft: rgba(158, 27, 66, 0.16);
-  --accent-glow: rgba(158, 27, 66, 0.42);
-  --accent-gradient: linear-gradient(135deg, #9E1B42 0%, #E02447 100%);
-  --line-subtle: rgba(255, 255, 255, 0.08);
-  --line-hover: rgba(255, 255, 255, 0.14);
+  --bg-studio: #000000;
+  --bg-surface: #0A0A0A;
+  --bg-elevated: #161616;
+  --bg-active: #222222;
+  --bg-glass: rgba(10, 10, 10, 0.92);
+  --bg-glass-dock: rgba(10, 10, 10, 0.94);
+  --text-main: #F5F5F5;
+  --text-sub: #8E8E93;
+  --text-dim: #636368;
+  --accent: #FFFFFF;
+  --accent-crimson: #FFFFFF;
+  --accent-deep: #E5E5EA;
+  --accent-warm: #D1D1D6;
+  --accent-soft: rgba(255, 255, 255, 0.12);
+  --accent-glow: rgba(255, 255, 255, 0.22);
+  --accent-gradient: linear-gradient(135deg, #FFFFFF 0%, #E5E5EA 100%);
+  --line-subtle: #222222;
+  --line-hover: #333333;
   --radius-xs: 8px;
   --radius-sm: 12px;
   --radius-md: 16px;
@@ -4749,3 +4749,81 @@ html[data-display='tv'] .catalogue-tabs button:focus {
 
 
 
+
+/* === ZOETX Monochrome OLED Black UI/UX Alignment === */
+body, .app-frame, .content-canvas {
+  background: #000000 !important;
+  color: #F5F5F5;
+}
+.top-nav {
+  background: rgba(0, 0, 0, 0.92) !important;
+  border-bottom: 1px solid #222222 !important;
+}
+.catalogue-tabs,
+.segmented-control,
+.glass-dock,
+.settings-group,
+.continue-pill,
+.offline-card {
+  background: #0A0A0A !important;
+  border: 1px solid #222222 !important;
+}
+.glass-dock {
+  border-radius: 28px !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7) !important;
+}
+.catalogue-tabs button.active,
+.dock-item.active,
+.segment-btn.active,
+.filter-pill.active,
+.season-tab.active,
+.btn-play,
+.btn-retry,
+.series-resume-btn {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border-color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+.catalogue-tabs button.active svg,
+.dock-item.active svg,
+.btn-play svg,
+.series-resume-btn svg {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+.series-tile {
+  border-radius: 14px !important;
+}
+.series-tile .tile-poster-wrap,
+.series-tile .poster-box {
+  border-radius: 14px !important;
+  background: #161616 !important;
+  border: 1px solid #222222 !important;
+}
+.episode-card,
+.sheet-row,
+.filter-select,
+.desktop-search-container,
+.search-input-wrap {
+  background: #0A0A0A !important;
+  border: 1px solid #222222 !important;
+  border-radius: 14px !important;
+}
+.sheet-panel,
+.player-tools-sheet {
+  background: #0A0A0A !important;
+  border: 1px solid #222222 !important;
+}
+@media (max-width: 767px) {
+  .media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 16px 12px !important;
+  }
+}
+@media (min-width: 768px) {
+  .media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)) !important;
+    gap: 24px 16px !important;
+  }
+}
