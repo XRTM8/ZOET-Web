@@ -23,8 +23,8 @@
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/tajawal-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=4.1.4">
-  <script src="web-gateway.js?v=4.1.4"></script>
+  <link rel="stylesheet" href="styles.css?v=4.1.5">
+  <script src="web-gateway.js?v=4.1.5"></script>
 </head>
 <body>
 <div class="app-frame" id="appFrame">
@@ -131,68 +131,20 @@
       <div class="settings-shell">
         <div class="settings-header">
           <h2>الإعدادات</h2>
-          <p>تخصيص العرض والمصادر وإدارة البيانات المحلية.</p>
+          <p>إدارة بياناتك المحلية والنسخ الاحتياطي واختصارات التحكم.</p>
         </div>
 
-        <div class="settings-section-label">العرض والواجهة</div>
-        <div class="settings-group">
-          <div class="settings-row">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="2.2"/><path d="M8.5 20h7M12 17v3"/></svg>
-              </span>
-              <div>
-                <h3>وضع العرض</h3>
-                <p>اختيار تخطيط الهاتف أو الكمبيوتر أو التلفزيون عند استخدام الريموت.</p>
-              </div>
-            </div>
-            <select id="displayModeSelect" class="settings-select" aria-label="طريقة العرض">
-              <option value="auto">تلقائي</option>
-              <option value="desktop">كمبيوتر</option>
-              <option value="tv">تلفزيون</option>
-            </select>
-            <div class="source-options tv-display-pills" id="tvDisplayPills" role="group" aria-label="طريقة العرض">
-              <button class="source-option" data-pref-display="auto" aria-pressed="false">تلقائي</button>
-              <button class="source-option" data-pref-display="desktop" aria-pressed="false">كمبيوتر</button>
-              <button class="source-option" data-pref-display="tv" aria-pressed="false">تلفزيون</button>
-            </div>
+        <div class="hidden" aria-hidden="true">
+          <select id="displayModeSelect"><option value="auto">تلقائي</option></select>
+          <div id="tvDisplayPills"></div>
+          <div id="webServerSettingsRow">
+            <p id="serverStatusMsg"></p>
+            <input id="serverUrlInput" type="url">
+            <button id="saveServerBtn" type="button"></button>
+            <button id="testServerBtn" type="button"></button>
           </div>
-        </div>
-
-        <div class="settings-section-label">مزود المحتوى</div>
-        <div class="settings-group">
-          <div class="settings-row">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><circle cx="7.5" cy="7.25" r="0.9" fill="currentColor" stroke="none"/><circle cx="7.5" cy="16.75" r="0.9" fill="currentColor" stroke="none"/></svg>
-              </span>
-              <div>
-                <h3>شبكتي سينمانا</h3>
-                <p>بث مباشر رسمي عالي الدقة (MP4/HLS) بدون إعلانات وبمشغل أصلي 100%.</p>
-              </div>
-            </div>
-            <div class="source-options settings-source-pills">
-              <button class="source-option active" data-pref-source="cinemana" aria-pressed="true">مفعّل</button>
-            </div>
-          </div>
-
-          <div class="settings-row web-server-row hidden" id="webServerSettingsRow">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18"/></svg>
-              </span>
-              <div>
-                <h3>خادم الويب المخصص</h3>
-                <p>رابط وسيط اختياري عند التشغيل على متصفح خارج الشبكة المحلية.</p>
-                <p id="serverStatusMsg" class="server-status-msg"></p>
-              </div>
-            </div>
-            <div class="server-input-group">
-              <input id="serverUrlInput" type="url" class="server-url-input" placeholder="https://example.com" aria-label="رابط خادم الويب">
-              <button class="btn-retry" id="saveServerBtn" type="button">حفظ</button>
-              <button class="btn-retry secondary" id="testServerBtn" type="button">اختبار</button>
-            </div>
-          </div>
+          <p id="installedVersionText">v4.1.5</p>
+          <button id="manualCheckUpdateBtn"><span id="checkUpdateBtnText"></span></button>
         </div>
 
         <div class="settings-section-label">البيانات والنسخ الاحتياطي</div>
@@ -240,7 +192,7 @@
           </a>
         </div>
 
-        <div class="settings-section-label">التحكم والتحديثات</div>
+        <div class="settings-section-label">التحكم</div>
         <div class="settings-group">
           <button class="settings-row settings-row-btn" id="controlsHelpBtn">
             <div class="settings-row-info">
@@ -249,27 +201,11 @@
               </span>
               <div>
                 <h3>اختصارات التحكم</h3>
-                <p>لوحة المفاتيح ويد التحكم والإيماءات وريموت التلفزيون.</p>
+                <p>لوحة المفاتيح ويد التحكم والإيماءات.</p>
               </div>
             </div>
             <kbd class="settings-kbd">?</kbd>
           </button>
-
-          <div class="settings-row">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v5M12 7.5h.01"/></svg>
-              </span>
-              <div>
-                <h3>إصدار ZOET</h3>
-                <p id="installedVersionText">v4.1.0</p>
-              </div>
-            </div>
-            <button class="check-update-btn" id="manualCheckUpdateBtn">
-              <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/></svg>
-              <span id="checkUpdateBtnText">بحث عن تحديث</span>
-            </button>
-          </div>
         </div>
       </div>
     </section>
