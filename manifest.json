@@ -1,7 +1,7 @@
 {
   "name": "ZOET",
   "short_name": "ZOET",
-  "description": "كل حكاية، بمكان واحد — أفلام ومسلسلات من مصادر متعددة",
+  "description": "كل حكاية، بمكان واحد — أفلام ومسلسلات عربية وعالمية عبر المتصفح",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -13,12 +13,14 @@
     {
       "src": "icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

@@ -77,6 +77,10 @@ function __wbg_get_imports() {
         __wbg_blur_c2856e0bcfec2cc0: function() { return handleError(function (arg0) {
             arg0.blur();
         }, arguments); },
+        __wbg_body_5f971cbc6950ca4f: function(arg0) {
+            const ret = arg0.body;
+            return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
+        },
         __wbg_bottom_fd840749aac1de6e: function(arg0) {
             const ret = arg0.bottom;
             return ret;

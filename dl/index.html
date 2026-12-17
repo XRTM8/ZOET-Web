@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0B0E">
+  <meta name="color-scheme" content="dark">
+  <title>تحميل ZOET — النسخة المناسبة لجهازك</title>
+  <link rel="icon" href="../icons/icon-192.png">
+  <link rel="stylesheet" href="../fonts/tajawal.css">
+  <style>
+    :root {
+      --bg: #0A0B0E;
+      --surface: #14161D;
+      --surface-2: #1C1F2A;
+      --border: rgba(255, 255, 255, 0.09);
+      --primary: #E02447;
+      --primary-hover: #F03558;
+      --text: #F5F6F8;
+      --muted: #9AA0AE;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top center, rgba(224, 36, 71, 0.14), transparent 55%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      line-height: 1.6;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+    }
+    .brand h1 { font-size: 1.4rem; font-weight: 700; }
+    .brand p { font-size: 0.88rem; color: var(--muted); }
+    .detected-box {
+      background: var(--surface-2);
+      border: 1px solid rgba(224, 36, 71, 0.35);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .detected-label {
+      font-size: 0.82rem;
+      color: #FF8AA0;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .detected-desc {
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.12s ease;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:active { transform: scale(0.985); }
+    .section-title {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 20px 0 10px;
+    }
+    .grid-links {
+      display: grid;
+      gap: 10px;
+    }
+    .dl-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color 0.18s ease;
+    }
+    .dl-item:hover { border-color: rgba(255, 255, 255, 0.25); }
+    .dl-item strong { display: block; font-size: 0.96rem; }
+    .dl-item span { font-size: 0.8rem; color: var(--muted); }
+    .dl-badge {
+      flex-shrink: 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+    }
+    .note {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <img src="../icons/icon-192.png" alt="ZOET">
+      <div>
+        <h1>ZOET</h1>
+        <p>تحميل النسخة المناسبة لجهازك</p>
+      </div>
+    </div>
+
+    <div class="detected-box">
+      <div class="detected-label" id="detectedBadge">جاري التعرف على جهازك…</div>
+      <div class="detected-desc" id="detectedDesc">اختر النسخة المناسبة أدناه.</div>
+    </div>
+
+    <a id="primaryActionBtn" class="btn-primary" href="../">فتح تطبيق الويب</a>
+
+    <div class="section-title">جميع النسخ الرسمية المتاحة</div>
+    <div class="grid-links">
+      <a class="dl-item" id="mobileLink" href="https://github.com/XRTM8/ZOETX/releases/latest/download/app-universal-release.apk">
+        <div>
+          <strong>نسخة الهاتف والتابلت (ZOETX)</strong>
+          <span id="mobileMeta">Android 7.0+ • نسخة شاملة (Universal APK)</span>
+        </div>
+        <span class="dl-badge">APK</span>
+      </a>
+
+      <a class="dl-item" id="tvLink" href="https://github.com/XRTM8/ZOET/releases/latest/download/app-universal-release.apk">
+        <div>
+          <strong>نسخة التلفاز (ZOET TV)</strong>
+          <span id="tvMeta">Android TV / TV Box • متوافقة مع جميع الشاشات</span>
+        </div>
+        <span class="dl-badge">TV APK</span>
+      </a>
+
+      <a class="dl-item" href="../">
+        <div>
+          <strong>نسخة المتصفح (ZOET Web)</strong>
+          <span>تعمل مباشرة على iPhone وPC والأندرويد بدون تثبيت</span>
+        </div>
+        <span class="dl-badge">فتح</span>
+      </a>
+    </div>
+
+    <p class="note" id="iosHint"></p>
+  </main>
+
+  <script>
+    (function () {
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      const isAndroidTv = isAndroid && (
+        /TV|BRAVIA|AFT|Shield|MiBOX|GoogleTV|SMART-TV|SmartTV|Leanback/i.test(ua) ||
+        navigator.maxTouchPoints === 0
+      );
+
+      const badge = document.getElementById('detectedBadge');
+      const desc = document.getElementById('detectedDesc');
+      const primary = document.getElementById('primaryActionBtn');
+      const iosHint = document.getElementById('iosHint');
+
+      const MOBILE_APK = 'https://github.com/XRTM8/ZOETX/releases/latest/download/app-universal-release.apk';
+      const TV_APK = 'https://github.com/XRTM8/ZOET/releases/latest/download/app-universal-release.apk';
+
+      if (isAndroidTv) {
+        badge.textContent = 'تم اكتشاف: شاشة تلفاز (Android TV)';
+        desc.textContent = 'النسخة الأنسب لجهازك هي ZOET TV المصممة خصيصاً للريموت.';
+        primary.href = TV_APK;
+        primary.textContent = 'تحميل نسخة التلفاز (ZOET TV APK)';
+      } else if (isAndroid) {
+        badge.textContent = 'تم اكتشاف: هاتف / تابلت أندرويد';
+        desc.textContent = 'النسخة الأنسب لجهازك هي ZOETX بتجربة أندرويد أصلية وسريعة.';
+        primary.href = MOBILE_APK;
+        primary.textContent = 'تحميل نسخة الهاتف (ZOETX APK)';
+      } else if (isIOS) {
+        badge.textContent = 'تم اكتشاف: iPhone / iPad (iOS)';
+        desc.textContent = 'أجهزة Apple تعمل مباشرة عبر تطبيق الويب (PWA) بدون ملفات APK.';
+        primary.href = '../';
+        primary.textContent = 'فتح ZOET Web الآن';
+        iosHint.textContent = 'للتثبيت على iPhone: افتح الموقع في Safari ثم اضغط زر المشاركة ⬆ واختر «إضافة إلى الشاشة الرئيسية».';
+      } else {
+        badge.textContent = 'تم اكتشاف: كمبيوتر / متصفح';
+        desc.textContent = 'يمكنك المشاهدة مباشرة من المتصفح أو تنزيل ملف APK لنقله لهاتفك أو تلفازك.';
+        primary.href = '../';
+        primary.textContent = 'فتح ZOET Web على الكمبيوتر';
+      }
+
+      function hydrateRelease(repo, metaEl, defaultLabel) {
+        fetch('https://api.github.com/repos/' + repo + '/releases/latest')
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            if (!data || !data.tag_name) return;
+            const asset = (data.assets || []).find(a => /universal.*\.apk$/i.test(a.name)) ||
+              (data.assets || []).find(a => /\.apk$/i.test(a.name));
+            const sizeMb = asset && asset.size ? ' • ' + (asset.size / (1024 * 1024)).toFixed(1) + ' MB' : '';
+            metaEl.textContent = defaultLabel + ' (' + data.tag_name + sizeMb + ')';
+          })
+          .catch(() => {});
+      }
+
+      hydrateRelease('XRTM8/ZOETX', document.getElementById('mobileMeta'), 'Android 7.0+ • نسخة شاملة');
+      hydrateRelease('XRTM8/ZOET', document.getElementById('tvMeta'), 'Android TV / TV Box');
+    })();
+  </script>
+</body>
+</html>

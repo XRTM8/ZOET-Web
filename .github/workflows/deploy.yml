@@ -24,13 +24,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Stage public web assets
+        run: |
+          mkdir -p _site
+          cp -r index.html manifest.json styles.css sw.js web-gateway.js .nojekyll dl fonts icons vendor wasm _site/
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: '_site'
 
       - name: Deploy to GitHub Pages
         id: deployment

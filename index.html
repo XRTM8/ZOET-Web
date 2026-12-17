@@ -11,9 +11,10 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/tajawal-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=4.0.2">
-  <script src="web-gateway.js?v=4.0.2"></script>
+  <link rel="stylesheet" href="styles.css?v=4.1.0">
+  <script src="web-gateway.js?v=4.1.0"></script>
 </head>
 <body>
 <div class="app-frame" id="appFrame">
@@ -210,6 +211,22 @@
           </button>
         </div>
 
+        <div class="settings-section-label">تطبيقات الأندرويد والتلفاز</div>
+        <div class="settings-group">
+          <a class="settings-row settings-row-btn" href="./dl" style="text-decoration:none;color:inherit">
+            <div class="settings-row-info">
+              <span class="settings-row-ico" aria-hidden="true">
+                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              </span>
+              <div>
+                <h3>تحميل تطبيق الأندرويد أو التلفاز</h3>
+                <p>يتعرّف تلقائياً على جهازك ويوفّر نسخة الهاتف (ZOETX) أو التلفاز (ZOET TV).</p>
+              </div>
+            </div>
+            <svg class="settings-chevron z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </a>
+        </div>
+
         <div class="settings-section-label">التحكم والتحديثات</div>
         <div class="settings-group">
           <button class="settings-row settings-row-btn" id="controlsHelpBtn">
@@ -232,7 +249,7 @@
               </span>
               <div>
                 <h3>إصدار ZOET</h3>
-                <p id="installedVersionText">v4.0.2</p>
+                <p id="installedVersionText">v4.1.0</p>
               </div>
             </div>
             <button class="check-update-btn" id="manualCheckUpdateBtn">
@@ -489,8 +506,8 @@
 </div>
 <script src="vendor/hls/hls.min.js" defer></script>
 <script type="module">
-import init from './wasm/otium_ui.js?v=4.0.2';
-init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.0.2' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
+import init from './wasm/otium_ui.js?v=4.1.0';
+init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.1.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
 </script>
 </body>
 </html>
