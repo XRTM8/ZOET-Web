@@ -2636,7 +2636,8 @@ html[data-display='desktop'] .media-grid {
     gap: 32px 22px !important;
   }
 }
-.fullscreen-toggle-btn {
+.fullscreen-toggle-btn,
+.download-app-btn {
   width: 36px;
   height: 36px;
   display: grid;
@@ -2645,16 +2646,19 @@ html[data-display='desktop'] .media-grid {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.09);
   color: var(--text-dim);
+  text-decoration: none;
   cursor: pointer;
   transition: all 0.18s ease;
 }
-.fullscreen-toggle-btn:hover {
+.fullscreen-toggle-btn:hover,
+.download-app-btn:hover {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.22);
   color: #fff;
   transform: translateY(-1px);
 }
-.fullscreen-toggle-btn:active {
+.fullscreen-toggle-btn:active,
+.download-app-btn:active {
   transform: scale(0.94);
 }
 html[data-display='desktop'] .sheet-scrim {
