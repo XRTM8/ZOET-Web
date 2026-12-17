@@ -4780,6 +4780,7 @@ body, .app-frame, .content-canvas {
   border-color: #222222 !important;
   font-weight: 600 !important;
 }
+.dock-pill.active,
 .dock-item.active,
 .season-tab.active,
 .btn-play,
@@ -4789,6 +4790,28 @@ body, .app-frame, .content-canvas {
   color: #000000 !important;
   border-color: #FFFFFF !important;
   font-weight: 700 !important;
+}
+.dock-pill.active svg,
+.dock-item.active svg,
+.btn-play svg,
+.series-resume-btn svg {
+  color: #000000 !important;
+  stroke: #000000 !important;
+  fill: #000000 !important;
+}
+.dock-search-fab {
+  background: #0A0A0A !important;
+  border: 1px solid #222222 !important;
+  color: #F5F5F5 !important;
+}
+.series-tile-title {
+  display: block !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  height: auto !important;
+  max-height: none !important;
+  -webkit-line-clamp: 1 !important;
 }
 .section-headline,
 .catalog-filter-bar {
