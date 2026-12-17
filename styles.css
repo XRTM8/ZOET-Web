@@ -4794,6 +4794,7 @@ body, .app-frame, .content-canvas {
 .catalog-filter-bar {
   display: none !important;
 }
+.poster-rating,
 .tile-rating,
 .card-rating,
 .rating-badge {
@@ -4801,6 +4802,10 @@ body, .app-frame, .content-canvas {
   color: #FFFFFF !important;
   border: none !important;
   border-radius: 8px !important;
+}
+.poster-rating svg {
+  color: #FFFFFF !important;
+  fill: #FFFFFF !important;
 }
 .catalogue-tabs button.active svg,
 .dock-item.active svg,
@@ -4812,6 +4817,7 @@ body, .app-frame, .content-canvas {
 .series-tile {
   border-radius: 14px !important;
 }
+.series-tile .poster-frame,
 .series-tile .tile-poster-wrap,
 .series-tile .poster-box {
   border-radius: 14px !important;
