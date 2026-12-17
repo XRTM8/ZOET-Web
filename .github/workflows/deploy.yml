@@ -27,7 +27,7 @@ jobs:
       - name: Stage public web assets
         run: |
           mkdir -p _site
-          cp -r index.html manifest.json styles.css sw.js web-gateway.js .nojekyll dl fonts icons vendor wasm _site/
+          cp -r index.html manifest.json styles.css sw.js web-gateway.js robots.txt sitemap.xml .nojekyll dl fonts icons vendor wasm _site/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

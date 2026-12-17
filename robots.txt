@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://xrtm8.github.io/ZOET-Web/sitemap.xml
