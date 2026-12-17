@@ -4807,6 +4807,7 @@ body, .app-frame, .content-canvas {
 .desktop-search-container,
 .search-input-wrap {
   background: #0A0A0A !important;
+  color: #F5F5F5 !important;
   border: 1px solid #222222 !important;
   border-radius: 14px !important;
 }
