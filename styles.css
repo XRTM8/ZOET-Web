@@ -4773,9 +4773,14 @@ body, .app-frame, .content-canvas {
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7) !important;
 }
 .catalogue-tabs button.active,
-.dock-item.active,
 .segment-btn.active,
-.filter-pill.active,
+.filter-pill.active {
+  background: #161616 !important;
+  color: #FFFFFF !important;
+  border-color: #222222 !important;
+  font-weight: 600 !important;
+}
+.dock-item.active,
 .season-tab.active,
 .btn-play,
 .btn-retry,
@@ -4784,6 +4789,18 @@ body, .app-frame, .content-canvas {
   color: #000000 !important;
   border-color: #FFFFFF !important;
   font-weight: 700 !important;
+}
+.section-headline,
+.catalog-filter-bar {
+  display: none !important;
+}
+.tile-rating,
+.card-rating,
+.rating-badge {
+  background: rgba(0, 0, 0, 0.72) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  border-radius: 8px !important;
 }
 .catalogue-tabs button.active svg,
 .dock-item.active svg,
