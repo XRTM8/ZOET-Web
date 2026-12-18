@@ -4944,3 +4944,25 @@ body, .app-frame, .content-canvas {
     font-weight: 600 !important;
   }
 }
+
+/* === Mobile Search-Tab Dock & Fullscreen Detail UX (ZOETX Parity) === */
+@media (max-width: 767px) {
+  .glass-dock-wrap {
+    z-index: 60 !important;
+  }
+  .search-modal {
+    z-index: 50 !important;
+    background: #000000 !important;
+    padding-bottom: 84px !important;
+  }
+  .sheet-panel {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    background: #000000 !important;
+    border: none !important;
+  }
+  .sheet-grabber {
+    display: none !important;
+  }
+}

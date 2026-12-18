@@ -1021,6 +1021,9 @@ fn load_listing(search: bool, reset: bool) {
 }
 
 pub fn set_view(view: &str) {
+    if is_search_open() {
+        search_close();
+    }
     if let Some(active) = document().active_element() {
         let prev = current_view();
         tv_nav::remember_focus_for(&prev, &active.id());
@@ -1169,6 +1172,9 @@ fn render_library() {
 
 pub fn search_open() {
     show("searchOverlay", true);
+    class("openSearchBtn", "active", true);
+    class("navCatalogBtn", "active", false);
+    class("openLibraryBtn", "active", false);
     focus("overlaySearchInput");
     let query = try_el("overlaySearchInput")
         .and_then(|e| e.dyn_into::<HtmlInputElement>().ok())
@@ -1210,6 +1216,11 @@ pub fn search_close() {
         }
     });
     show("searchOverlay", false);
+    class("openSearchBtn", "active", false);
+    let view = current_view();
+    let in_catalog = view == "series" || view == "movies";
+    class("navCatalogBtn", "active", in_catalog);
+    class("openLibraryBtn", "active", view == "library");
     if is_tv_mode() && try_el("tvSearchBtn").is_some() {
         focus("tvSearchBtn");
     } else {
@@ -2380,11 +2391,15 @@ pub fn init() {
     on("openLibraryBtn", "click", |_| set_view("library"));
     on("brandBtn", "click", |_| set_view("series"));
     on("navCatalogBtn", "click", |_| {
+        let was_search = is_search_open();
+        if was_search {
+            search_close();
+        }
         let (curr, last) = STATE.with(|s| {
             let s = s.borrow();
             (s.view.clone(), s.last_catalog_view.clone())
         });
-        if curr == "series" || curr == "movies" {
+        if !was_search && (curr == "series" || curr == "movies") {
             let opts = web_sys::ScrollToOptions::new();
             opts.set_top(0.0);
             opts.set_behavior(web_sys::ScrollBehavior::Smooth);
