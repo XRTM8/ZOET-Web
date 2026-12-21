@@ -1,0 +1,22 @@
+name: Rust UI CI
+
+on:
+  push:
+    branches: ["main"]
+    paths: ["rust/otium-ui/**"]
+  pull_request:
+    paths: ["rust/otium-ui/**"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - name: Run unit tests
+        run: cargo test --manifest-path rust/otium-ui/Cargo.toml --locked
+      - name: Run Clippy (wasm32)
+        run: cargo clippy --manifest-path rust/otium-ui/Cargo.toml --target wasm32-unknown-unknown --locked -- -D warnings
