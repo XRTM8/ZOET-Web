@@ -4905,6 +4905,26 @@ body, .app-frame, .content-canvas {
 .library-settings-btn:hover {
   background: #161616;
 }
+/* Perf: skip layout/paint for off-screen cards and cut GPU blur on TV/reduced-motion */
+.media-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+html[data-display='tv'] .top-nav,
+html[data-display='tv'] .glass-dock,
+html[data-display='tv'] .search-box,
+html[data-display='tv'] .detail-sheet {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 @media (max-width: 767px) {
   .top-nav {
     background: #000000 !important;
