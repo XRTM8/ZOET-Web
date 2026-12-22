@@ -35,7 +35,7 @@ self.addEventListener('fetch',event=>{
         if(response&&response.ok)await cache.put(request,response.clone());
         return response;
       }catch{
-        return (await cache.match(request))||(await cache.match(url.pathname))||Response.error();
+        return (await cache.match(request))||(await cache.match(request,{ignoreSearch:true}))||Response.error();
       }
     }));
     return;

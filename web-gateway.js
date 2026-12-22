@@ -251,6 +251,43 @@
     }
   }
 
+  if ('serviceWorker' in navigator) {
+    let refreshing = false;
+    let pendingReload = false;
+    const isVideoPlaying = () => {
+      const v = document.getElementById('nativePlayer') || document.querySelector('video');
+      return !!(v && !v.paused && !v.ended && v.readyState > 2);
+    };
+    const safeReload = () => {
+      if (refreshing) return;
+      if (isVideoPlaying()) {
+        pendingReload = true;
+        return;
+      }
+      refreshing = true;
+      window.location.reload();
+    };
+    document.addEventListener('pause', () => {
+      if (pendingReload && !isVideoPlaying()) safeReload();
+    }, true);
+    document.addEventListener('ended', () => {
+      if (pendingReload) safeReload();
+    }, true);
+    navigator.serviceWorker.addEventListener('controllerchange', safeReload);
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      if (!reg) return;
+      reg.addEventListener('updatefound', () => {
+        const nextWorker = reg.installing;
+        if (!nextWorker) return;
+        nextWorker.addEventListener('statechange', () => {
+          if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            nextWorker.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+    }).catch(() => {});
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initWebGateway);
   } else {
