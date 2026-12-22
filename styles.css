@@ -4895,6 +4895,13 @@ body, .app-frame, .content-canvas {
   background: transparent;
   cursor: pointer;
 }
+.brand-mark { display: none !important; }
+.brand-text {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.4px !important;
+  color: #F5F5F5 !important;
+}
 .library-settings-btn:hover {
   background: #161616;
 }

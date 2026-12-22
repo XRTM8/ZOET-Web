@@ -226,10 +226,12 @@
     if (!backend) {
       const krmzi = document.querySelector('[data-source="krmzi"]');
       const notice = document.getElementById('krmziWebUnavailable');
-      const updateNotice = () => notice.classList.toggle('hidden', krmzi.getAttribute('aria-pressed') !== 'true');
-      new MutationObserver(updateNotice).observe(krmzi, { attributes: true, attributeFilter: ['aria-pressed'] });
-      document.getElementById('tryCinemanaBtn').addEventListener('click', () => document.querySelector('[data-source="cinemana"]').click());
-      updateNotice();
+      if (krmzi && notice) {
+        const updateNotice = () => notice.classList.toggle('hidden', krmzi.getAttribute('aria-pressed') !== 'true');
+        new MutationObserver(updateNotice).observe(krmzi, { attributes: true, attributeFilter: ['aria-pressed'] });
+        document.getElementById('tryCinemanaBtn')?.addEventListener('click', () => document.querySelector('[data-source="cinemana"]')?.click());
+        updateNotice();
+      }
     }
     const nativePlayer = document.getElementById('nativePlayer');
     if (nativePlayer && 'MutationObserver' in window) {
