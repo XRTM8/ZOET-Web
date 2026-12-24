@@ -621,6 +621,12 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
                     text("drawerCount", "");
                     show("drawerEpisodeTools", false);
                     html("drawerEpisodesCarousel", "");
+                    let target_ed = if catalogue::edition(&episode) == "dubbed" {
+                        "original"
+                    } else {
+                        "dubbed"
+                    };
+                    sheets::proactive_resolve_player_counterpart(episode.clone(), target_ed, session);
                 }
             }
             _ => error("سينمانا غير متاح على اتصالك الحالي. تحقق من الشبكة وأعد المحاولة."),

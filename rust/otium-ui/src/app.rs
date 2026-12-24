@@ -1701,6 +1701,16 @@ fn proactive_resolve_counterpart(series: Value, target_edition: &'static str) {
     if raw_url.is_empty() {
         return;
     }
+    let cache_key = format!("{raw_url}:{target_edition}");
+    if let Some(cached) = STATE.with(|st| st.borrow().edition_cache.get(&cache_key).cloned()) {
+        if let Some(found_url) = cached {
+            if let Some(tab) = try_el("detailEditionSwitch") {
+                let _ = tab.set_attribute("data-url", &found_url);
+                let _ = tab.class_list().add_1("ready");
+            }
+        }
+        return;
+    }
     let token = STATE.with(|state| state.borrow().sheet_generation);
     spawn_local(async move {
         let identity = catalogue::build_series_identity(&series, target_edition);
@@ -1714,46 +1724,56 @@ fn proactive_resolve_counterpart(series: Value, target_edition: &'static str) {
                 s(&found, "url")
             };
             if !found_url.is_empty() {
+                STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key.clone(), Some(found_url)));
                 apply_resolved_counterpart(token, &raw_url, found, target_edition);
                 return;
             }
         }
         let clean = catalogue::clean_series_title(&s(&identity, "title"));
-        let mut queries = vec![clean.clone()];
-        if target_edition == "dubbed" {
-            queries.push(format!("{clean} مدبلج"));
-        } else {
-            queries.push(format!("{clean} مترجم"));
+        let mut queries = Vec::new();
+        let en = catalogue::clean_series_title(&s(&identity, "en_title"));
+        if !en.is_empty() && en != clean {
+            queries.push(if target_edition == "dubbed" {
+                format!("{en} مدبلج")
+            } else {
+                en
+            });
         }
-        for key in ["ar_title", "en_title", "other_title"] {
-            let val = s(&identity, key);
-            if !val.is_empty() {
-                let clean_val = catalogue::clean_series_title(&val);
-                if !clean_val.is_empty() && !queries.contains(&clean_val) {
-                    queries.push(clean_val);
+        if !clean.is_empty() {
+            queries.push(if target_edition == "dubbed" {
+                format!("{clean} مدبلج")
+            } else {
+                clean.clone()
+            });
+        }
+        queries.retain(|q| !q.trim().is_empty());
+        queries.dedup();
+        queries.truncate(2);
+
+        for q in queries {
+            if let Ok(resp) = api::call("/api/search/title", &[("q", q)], None).await {
+                if STATE.with(|state| state.borrow().sheet_generation) != token {
+                    return;
+                }
+                if let Some(arr) = resp["results"].as_array() {
+                    if let Some(found) =
+                        catalogue::find_counterpart_with_edition(&identity, arr, Some(target_edition))
+                    {
+                        let found_url = if !s(&found, "seriesUrl").is_empty() {
+                            s(&found, "seriesUrl")
+                        } else {
+                            s(&found, "url")
+                        };
+                        if !found_url.is_empty() {
+                            STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key.clone(), Some(found_url)));
+                            apply_resolved_counterpart(token, &raw_url, found, target_edition);
+                            return;
+                        }
+                    }
                 }
             }
         }
-        queries.retain(|q| !q.trim().is_empty());
-        queries.truncate(4);
-        let futures = queries
-            .into_iter()
-            .map(|q| async move { api::call("/api/search", &[("q", q)], None).await });
-        let responses = futures_util::future::join_all(futures).await;
-        if STATE.with(|state| state.borrow().sheet_generation) != token {
-            return;
-        }
-        let mut all_rows = Vec::new();
-        for resp in responses.into_iter().flatten() {
-            if let Some(arr) = resp["results"].as_array() {
-                all_rows.extend(arr.clone());
-            }
-        }
-        if let Some(found) =
-            catalogue::find_counterpart_with_edition(&identity, &all_rows, Some(target_edition))
-        {
-            apply_resolved_counterpart(token, &raw_url, found, target_edition);
-        }
+        STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key, None));
     });
 }
 

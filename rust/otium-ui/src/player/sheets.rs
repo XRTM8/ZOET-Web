@@ -372,13 +372,28 @@ fn edition_search_queries(identity: &Value, target_edition: &str) -> Vec<String>
     queries
 }
 
-fn proactive_resolve_player_counterpart(
+pub fn proactive_resolve_player_counterpart(
     series: Value,
     target_edition: &'static str,
     session: u64,
 ) {
     let raw_url = s(&series, "url");
     if raw_url.is_empty() {
+        show("playerEditionBtn", false);
+        return;
+    }
+    let cache_key = format!("{raw_url}:{target_edition}");
+    if let Some(cached) = crate::state::STATE.with(|st| st.borrow().edition_cache.get(&cache_key).cloned()) {
+        match cached {
+            Some(found_url) => {
+                if let Some(btn) = try_el("playerEditionBtn") {
+                    let _ = btn.set_attribute("data-url", &found_url);
+                    let _ = btn.class_list().add_1("ready");
+                }
+                show("playerEditionBtn", true);
+            }
+            None => show("playerEditionBtn", false),
+        }
         return;
     }
     spawn_local(async move {
@@ -393,28 +408,41 @@ fn proactive_resolve_player_counterpart(
                 s(&found, "url")
             };
             if !found_url.is_empty() {
+                crate::state::STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key.clone(), Some(found_url)));
                 apply_player_resolved_counterpart(session, found);
+                show("playerEditionBtn", true);
                 return;
             }
         }
-        let queries = edition_search_queries(&identity, target_edition);
-        let futures = queries
-            .into_iter()
-            .map(|q| async move { api::call("/api/search", &[("q", q)], None).await });
-        let responses = futures_util::future::join_all(futures).await;
-        if STATE.with(|c| c.borrow().session) != session {
-            return;
-        }
-        let mut all_rows = Vec::new();
-        for resp in responses.into_iter().flatten() {
-            if let Some(arr) = resp["results"].as_array() {
-                all_rows.extend(arr.clone());
+        let mut queries = edition_search_queries(&identity, target_edition);
+        queries.truncate(2);
+        for q in queries {
+            if let Ok(resp) = api::call("/api/search/title", &[("q", q)], None).await {
+                if STATE.with(|c| c.borrow().session) != session {
+                    return;
+                }
+                if let Some(arr) = resp["results"].as_array() {
+                    if let Some(found) =
+                        catalogue::find_counterpart_with_edition(&identity, arr, Some(target_edition))
+                    {
+                        let found_url = if !s(&found, "seriesUrl").is_empty() {
+                            s(&found, "seriesUrl")
+                        } else {
+                            s(&found, "url")
+                        };
+                        if !found_url.is_empty() {
+                            crate::state::STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key.clone(), Some(found_url)));
+                            apply_player_resolved_counterpart(session, found);
+                            show("playerEditionBtn", true);
+                            return;
+                        }
+                    }
+                }
             }
         }
-        if let Some(found) =
-            catalogue::find_counterpart_with_edition(&identity, &all_rows, Some(target_edition))
-        {
-            apply_player_resolved_counterpart(session, found);
+        crate::state::STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key, None));
+        if STATE.with(|c| c.borrow().session) == session {
+            show("playerEditionBtn", false);
         }
     });
 }
@@ -469,32 +497,31 @@ pub fn switch_edition(target_edition: String, direct_url: Option<String>) {
             }
         }
 
-        let queries = edition_search_queries(&identity, &target_edition);
-        let futures = queries.into_iter().map(|q| {
-            let sig = signal.clone();
-            async move {
-                api::call_with_signal("/api/search", &[("q", q)], None, sig.as_ref()).await
-            }
-        });
-        let responses = futures_util::future::join_all(futures).await;
-        if !switch_current(session, generation, &controller) {
-            return;
-        }
-        let mut all_rows = Vec::new();
-        for resp in responses.into_iter().flatten() {
-            all_rows.extend(rows(&resp, "results"));
-        }
-        if let Some(candidate) =
-            catalogue::find_counterpart_with_edition(&identity, &all_rows, Some(&target_edition))
-        {
-            let url = if !s(&candidate, "seriesUrl").is_empty() {
-                s(&candidate, "seriesUrl")
-            } else {
-                s(&candidate, "url")
-            };
-            if !url.is_empty() {
-                switch_provider(url);
-                return;
+        let mut queries = edition_search_queries(&identity, &target_edition);
+        queries.truncate(2);
+        for q in queries {
+            if let Ok(resp) =
+                api::call_with_signal("/api/search/title", &[("q", q)], None, signal.as_ref()).await
+            {
+                if !switch_current(session, generation, &controller) {
+                    return;
+                }
+                let batch = rows(&resp, "results");
+                if let Some(candidate) = catalogue::find_counterpart_with_edition(
+                    &identity,
+                    &batch,
+                    Some(&target_edition),
+                ) {
+                    let url = if !s(&candidate, "seriesUrl").is_empty() {
+                        s(&candidate, "seriesUrl")
+                    } else {
+                        s(&candidate, "url")
+                    };
+                    if !url.is_empty() {
+                        switch_provider(url);
+                        return;
+                    }
+                }
             }
         }
         app::open_sheet(

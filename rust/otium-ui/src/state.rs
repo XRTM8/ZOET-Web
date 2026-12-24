@@ -42,6 +42,7 @@ pub struct State {
     pub favorites: Vec<Value>,
     pub recent_searches: Vec<String>,
     pub categories: Vec<Value>,
+    pub edition_cache: HashMap<String, Option<String>>,
     pub search_kind: String,
     pub filter: CatalogFilter,
     pub sheet_generation: u64,
@@ -67,6 +68,7 @@ impl Default for State {
             favorites: read_records("krmzi_favs"),
             recent_searches: read_string_list("zoet_recent_searches"),
             categories: vec![],
+            edition_cache: HashMap::new(),
             search_kind: "all".into(),
             filter: CatalogFilter {
                 edition: "all".into(),

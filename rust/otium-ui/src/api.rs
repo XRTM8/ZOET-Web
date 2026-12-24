@@ -338,6 +338,42 @@ fn extract_actors(item: &Value) -> Vec<String> {
     actors
 }
 
+fn extract_imdb_id(raw: &str) -> String {
+    let lower = raw.to_ascii_lowercase();
+    if let Some(pos) = lower.find("tt") {
+        let digits: String = lower[pos + 2..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        if digits.len() >= 6 {
+            return format!("tt{digits}");
+        }
+    }
+    if lower.contains("myanimelist.net/anime/") {
+        if let Some(pos) = lower.find("/anime/") {
+            let digits: String = lower[pos + 7..]
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect();
+            if !digits.is_empty() {
+                return format!("mal:{digits}");
+            }
+        }
+    }
+    String::new()
+}
+
+fn extract_audio_lang(item: &Value) -> String {
+    let langs = &item["videoLanguages"];
+    if langs.is_object() {
+        first_text(langs, &["en_title", "ar_title"])
+    } else if let Some(s) = langs.as_str() {
+        s.trim().to_owned()
+    } else {
+        String::new()
+    }
+}
+
 fn card(item: &Value) -> Value {
     let movie = text(item, "kind") == "1"
         || text(item, "mediaType") == "movie"
@@ -352,6 +388,8 @@ fn card(item: &Value) -> Value {
         }
     }
     let genres = extract_genres(item);
+    let imdb_id = extract_imdb_id(&first_text(item, &["imdbUrlRef", "imdbUrl", "imdbId"]));
+    let audio_lang = extract_audio_lang(item);
     let raw_year = text(item, "year");
     let year = raw_year
         .parse::<u32>()
@@ -379,6 +417,12 @@ fn card(item: &Value) -> Value {
         "rating": text(item, "stars"),
         "seriesUrl": if movie { String::new() } else { format!("cinemana:{}", root_id(item)) }
     });
+    if !imdb_id.is_empty() {
+        obj["imdbId"] = json!(imdb_id);
+    }
+    if !audio_lang.is_empty() {
+        obj["audioLang"] = json!(audio_lang);
+    }
     if !genres.is_empty() {
         obj["genres"] = json!(genres);
     }
@@ -538,6 +582,25 @@ pub async fn call_with_signal(
                 })
                 .unwrap_or_default();
             Ok(json!({ "sheets": sheets }))
+        }
+        "/api/search/title" => {
+            let query = parameter(params, "q")
+                .trim()
+                .chars()
+                .take(120)
+                .collect::<String>();
+            if query.is_empty() {
+                return Ok(json!({"query": "", "page": page, "results": [], "hasNext": false, "nextPage": null}));
+            }
+            let path = format!(
+                "video/V/2/itemsPerPage/20/video_title_search/{}/itemsPerPage/12/pageNumber/{provider_page}/level/0",
+                search_keyword(&query)
+            );
+            let data = cinemana_request(&path, signal).await?;
+            let items: Vec<Value> = rows(&data).iter().map(card).collect();
+            let mut result = paginated(items, page, "results", 12);
+            result["query"] = json!(query);
+            Ok(result)
         }
         "/api/search" => {
             let query = parameter(params, "q")

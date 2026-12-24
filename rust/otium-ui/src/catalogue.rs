@@ -143,10 +143,29 @@ pub fn edition(value: &Value) -> &'static str {
                 .any(|word| word == "dubbed" || word == "dub")
     });
     if dubbed {
-        "dubbed"
-    } else {
-        "original"
+        return "dubbed";
     }
+    let audio_lang = field(value, "audioLang").to_ascii_lowercase();
+    if audio_lang.is_empty() {
+        let vl = &value["videoLanguages"];
+        if vl.is_object() {
+            let vl_en = field(vl, "en_title").to_ascii_lowercase();
+            let vl_ar = field(vl, "ar_title");
+            if (vl_en.contains("arabic") || vl_ar.contains("عرب"))
+                && !field(value, "en_title").is_empty()
+                && !field(value, "ar_title").is_empty()
+                && field(value, "en_title").chars().any(|c| c.is_ascii_alphabetic())
+            {
+                return "dubbed";
+            }
+        }
+    } else if (audio_lang.contains("arabic") || audio_lang.contains("عرب"))
+        && !field(value, "en_title").is_empty()
+        && field(value, "en_title").chars().any(|c| c.is_ascii_alphabetic())
+    {
+        return "dubbed";
+    }
+    "original"
 }
 
 pub fn is_movie(value: &Value) -> bool {
@@ -898,10 +917,33 @@ pub fn find_counterpart_with_edition(
         return None;
     }
     let desired_edition = target_edition.unwrap_or_else(|| edition(item));
+    let item_imdb = field(item, "imdbId");
+    let item_url = field(item, "url");
     let item_year = field(item, "year");
     let item_season = season(item);
 
     let candidates_merged = merge(candidates, "cinemana");
+    if !item_imdb.is_empty() {
+        if let Some(exact_imdb) = candidates_merged.iter().find(|candidate| {
+            let c_url = field(candidate, "url");
+            let c_imdb = field(candidate, "imdbId");
+            let same_kind = if is_movie {
+                kind(candidate) == "movie"
+            } else {
+                kind(candidate) == "series" || !field(candidate, "seriesUrl").is_empty()
+            };
+            let ed_matches = edition(candidate) == desired_edition
+                || candidate["editions"].as_array().is_some_and(|eds| {
+                    eds.iter().any(|e| e.as_str() == Some(desired_edition))
+                })
+                || candidate["offers"].as_array().is_some_and(|offers| {
+                    offers.iter().any(|o| edition(o) == desired_edition)
+                });
+            same_kind && ed_matches && c_url != item_url && c_imdb == item_imdb
+        }) {
+            return Some(exact_imdb.clone());
+        }
+    }
     let edition_matched: Vec<Value> = candidates_merged
         .into_iter()
         .filter(|candidate| {
