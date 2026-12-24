@@ -560,10 +560,44 @@ pub async fn call_with_signal(
                 "video/V/2/itemsPerPage/20/video_title_search/{}/itemsPerPage/12/pageNumber/{provider_page}/level/0",
                 search_keyword(&primary_q)
             );
-            let data = cinemana_request(&path, signal).await?;
+            let enc_q = percent_encode_component(&query);
+            let adv_movies = format!(
+                "AdvancedSearch?level=0&type=movies&videoTitle={enc_q}&staffTitle={enc_q}&year=1900,2030&page={provider_page}"
+            );
+            let adv_series = format!(
+                "AdvancedSearch?level=0&type=series&videoTitle={enc_q}&staffTitle={enc_q}&year=1900,2030&page={provider_page}"
+            );
+            let (primary_res, adv_movies_res, adv_series_res) = futures_util::future::join3(
+                cinemana_request(&path, signal),
+                cinemana_request(&adv_movies, signal),
+                cinemana_request(&adv_series, signal),
+            )
+            .await;
+            let data = primary_res?;
             let primary_rows = rows(&data);
             let mut has_next = primary_rows.len() >= 12;
-            let mut items: Vec<Value> = primary_rows.iter().map(card).collect();
+            let mut seen_adv = std::collections::HashSet::new();
+            let mut items: Vec<Value> = Vec::new();
+            for row in primary_rows {
+                let c = card(&row);
+                if let Some(u) = c["url"].as_str() {
+                    if seen_adv.insert(u.to_owned()) {
+                        items.push(c);
+                    }
+                }
+            }
+            for extra in [adv_movies_res, adv_series_res].into_iter().flatten() {
+                let extra_rows = rows(&extra);
+                has_next |= extra_rows.len() >= 12;
+                for row in extra_rows {
+                    let c = card(&row);
+                    if let Some(u) = c["url"].as_str() {
+                        if seen_adv.insert(u.to_owned()) {
+                            items.push(c);
+                        }
+                    }
+                }
+            }
             let variants = search::fallback_variants(&query, &parsed);
             if page == 1 && !variants.is_empty() {
                 let best_primary = items
