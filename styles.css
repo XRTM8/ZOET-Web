@@ -5244,3 +5244,265 @@ html[data-display='desktop'] .top-nav-end {
     display: none !important;
   }
 }
+
+/* === AMOLED Black Overhaul: Sheets, Series Detail, Drawer, Library Pill & Subtitles === */
+
+/* 1. Kill every bluish-slate surface globally -> pure AMOLED #000000 */
+.sheet-panel,
+.sheet-panel:has(.series-detail-hero),
+html[data-display='desktop'] .sheet-panel,
+html[data-display='tv'] .sheet-panel,
+.player-screen,
+.player-sub-drawer,
+.search-modal,
+.offline-card,
+.settings-group {
+  background: #000000 !important;
+}
+
+.sheet-panel {
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.92) !important;
+}
+
+.sheet-head {
+  background: #000000 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.sheet-scrim {
+  background: rgba(0, 0, 0, 0.82) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+/* Player settings/tools sheet rows: crisp AMOLED black + subtle hairlines */
+.sheet-content .sheet-row,
+.player-tools-sheet .sheet-row,
+.sheet-content .sheet-chip,
+.player-tools-sheet .sheet-chip {
+  background: #0c0c0e !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #f4f4f5 !important;
+  border-radius: 12px !important;
+  transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+
+.sheet-content .sheet-row:hover,
+.player-tools-sheet .sheet-row:hover,
+.sheet-content .sheet-chip:hover,
+.player-tools-sheet .sheet-chip:hover {
+  background: #18181b !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+.sheet-content .sheet-row.active,
+.player-tools-sheet .sheet-row.active,
+.sheet-content .sheet-chip.active,
+.player-tools-sheet .sheet-chip.active {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+.sheet-sub-title {
+  color: rgba(255, 255, 255, 0.55) !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em;
+}
+
+/* Skeleton shimmer without blue tint */
+.skeleton-poster,
+.skeleton-cell {
+  background: linear-gradient(90deg, #0d0d0f 0%, #1c1c1f 50%, #0d0d0f 100%) !important;
+}
+
+/* 2. Desktop Series Detail Modal: full balanced 2-column layout (zero empty space) */
+@media (min-width: 820px) {
+  .sheet-panel:has(.series-detail-hero) {
+    width: min(1040px, 94vw) !important;
+    max-width: 1040px !important;
+    max-height: 88vh !important;
+    border-radius: 20px !important;
+    overflow: hidden !important;
+  }
+
+  .sheet-panel:has(.series-detail-hero) .sheet-content {
+    display: grid !important;
+    grid-template-columns: minmax(320px, 390px) minmax(0, 1fr) !important;
+    gap: 24px !important;
+    padding: 20px 24px 24px !important;
+    overflow-y: auto !important;
+    align-items: start !important;
+  }
+
+  .series-detail-pane-meta {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    position: sticky !important;
+    top: 0 !important;
+  }
+
+  .series-detail-pane-episodes {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    min-width: 0 !important;
+  }
+}
+
+.series-detail-hero {
+  background: #000000 !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.series-detail-shade {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.65) 55%, rgba(0, 0, 0, 0.96) 100%) !important;
+}
+
+.series-source-tag,
+.detail-genre-pill {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f4f4f5 !important;
+  border-radius: 999px !important;
+}
+
+/* 3. Episode cards & Side Drawer: pure AMOLED black, subtle active indicator */
+.player-sub-drawer {
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #000000 !important;
+}
+
+.episode-card {
+  background: #0b0b0d !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 12px !important;
+  transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+
+.episode-card:hover {
+  background: #151518 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+.episode-card.active {
+  background: #16161a !important;
+  border-color: rgba(255, 255, 255, 0.32) !important;
+}
+
+/* Replace harsh white solid play blob over active episode thumbnail */
+.episode-card.active .episode-play {
+  background: rgba(0, 0, 0, 0.72) !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(4px);
+}
+
+.episode-search {
+  background: #0c0c0e !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 12px !important;
+}
+
+.season-tab {
+  background: #0e0e11 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+  font-weight: 600 !important;
+}
+
+.season-tab.active {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+/* 4. Library Header & Segmented Capsule (fixes broken flat pill in screenshot #3) */
+.library-wrap {
+  padding: 20px 24px 100px !important;
+}
+
+.library-header-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  margin-bottom: 24px !important;
+  flex-wrap: wrap !important;
+}
+
+.library-wrap .segmented-control {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  margin: 0 !important;
+  background: #0e0e11 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 999px !important;
+  width: auto !important;
+}
+
+.library-wrap .segment-btn {
+  min-height: 36px !important;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  border-bottom: none !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.68) !important;
+  font-size: 0.9rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: background 0.18s ease, color 0.18s ease !important;
+}
+
+.library-wrap .segment-btn:hover {
+  color: #ffffff !important;
+}
+
+.library-wrap .segment-btn.active {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border-bottom: none !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+}
+
+.library-header-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+/* 5. Clean Player Subtitles (no bulky black box covering video/timeline) */
+video::cue {
+  font-family: 'Tajawal', sans-serif !important;
+  background: rgba(0, 0, 0, 0.42) !important;
+  color: var(--sub-cue-color, #ffffff) !important;
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.98),
+    0 0 8px rgba(0, 0, 0, 0.92) !important;
+  line-height: 1.45 !important;
+}
+
+.series-only-bar {
+  margin-top: 8px !important;
+  padding-inline: 2px;
+}
+
+.series-only-bar .action-capsule {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: rgba(14, 14, 16, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}

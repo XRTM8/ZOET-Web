@@ -1488,10 +1488,28 @@ fn render_series_detail(series: &Value) {
     };
     let duration_tag = {
         let d = s(series, "duration");
-        if d.is_empty() || d == "0" {
+        let secs = d.trim().parse::<f64>().unwrap_or(0.0);
+        if !secs.is_finite() || secs <= 0.0 {
             String::new()
         } else {
-            format!("<span class=\"series-source-tag\">{} د</span>", esc(&d))
+            let mins = if secs > 300.0 {
+                (secs / 60.0).round() as u64
+            } else {
+                secs.round() as u64
+            };
+            if mins >= 60 {
+                let h = mins / 60;
+                let m = mins % 60;
+                if m == 0 {
+                    format!("<span class=\"series-source-tag\">{h} س</span>")
+                } else {
+                    format!("<span class=\"series-source-tag\">{h} س {m} د</span>")
+                }
+            } else if mins > 0 {
+                format!("<span class=\"series-source-tag\">{mins} د</span>")
+            } else {
+                String::new()
+            }
         }
     };
     let genres_html = series["genres"]
@@ -1600,7 +1618,6 @@ fn render_series_detail(series: &Value) {
                     <div class=\"series-detail-shade\"></div>\
                     <div class=\"series-detail-info\">\
                         <div class=\"series-badges-row\">\
-                            <span class=\"series-source-tag\">سينمانا</span>\
                             {}{}{}{}\
                         </div>\
                         <h4>{}</h4>\
