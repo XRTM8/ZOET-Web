@@ -105,6 +105,8 @@ pub struct Player {
     pub season: String,
     pub sub_offset: f64,
     pub locked: bool,
+    pub intro_ranges: Vec<(f64, f64)>,
+    pub thumb_sheets: Vec<Value>,
 }
 
 impl Default for Player {
@@ -146,6 +148,8 @@ impl Default for Player {
             season: "1".into(),
             sub_offset: 0.,
             locked: false,
+            intro_ranges: vec![],
+            thumb_sheets: vec![],
         }
     }
 }
@@ -345,42 +349,51 @@ pub fn backdrop(url: &str) {
 pub fn title_ui(episode: &Value) {
     let ep_title = s(episode, "title");
     let series_title = s(episode, "seriesTitle");
+    let is_movie = catalogue::is_movie(episode);
+    class("mobilePlayer", "is-movie", is_movie);
     let main_title = if !series_title.is_empty() {
         catalogue::clean_title(&series_title)
     } else {
         catalogue::clean_title(&ep_title)
     };
-    let season_str = catalogue::season(episode);
-    let ep_num_str = catalogue::episode_number(episode);
-    let season_val = season_str.parse::<usize>().unwrap_or(1);
     let ed = catalogue::edition(episode);
+    let ed_label = if ed == "dubbed" { "مدبلج" } else { "مترجم" };
     let ed_tag = if ed == "dubbed" {
         " · مدبلج"
     } else {
         " · مترجم"
     };
 
-    let sub_title = if !ep_num_str.is_empty() {
-        if season_val > 1 {
-            format!("الموسم {} · الحلقة {}{}", season_val, ep_num_str, ed_tag)
-        } else {
-            format!("الحلقة {}{}", ep_num_str, ed_tag)
-        }
+    let sub_title = if is_movie {
+        ed_label.to_owned()
     } else {
-        let clean_ep = catalogue::clean_title(&ep_title);
-        if clean_ep != main_title && !clean_ep.is_empty() {
-            let stripped = clean_ep
-                .strip_prefix(&main_title)
-                .map(|s| s.trim_start_matches([' ', '-', '·', ':']))
-                .unwrap_or(&clean_ep)
-                .trim();
-            if !stripped.is_empty() {
-                format!("{}{}", stripped, ed_tag)
+        let season_str = catalogue::season(episode);
+        let ep_num_str = catalogue::episode_number(episode);
+        let ep_flag = s(episode, "episodeFlag");
+        let season_val = season_str.parse::<usize>().unwrap_or(1);
+        if !ep_num_str.is_empty() {
+            let ep_label = catalogue::episode_flag_label(&ep_num_str, &ep_flag);
+            if season_val > 1 {
+                format!("الموسم {} · {}{}", season_val, ep_label, ed_tag)
             } else {
-                String::new()
+                format!("{}{}", ep_label, ed_tag)
             }
         } else {
-            String::new()
+            let clean_ep = catalogue::clean_title(&ep_title);
+            if clean_ep != main_title && !clean_ep.is_empty() {
+                let stripped = clean_ep
+                    .strip_prefix(&main_title)
+                    .map(|s| s.trim_start_matches([' ', '-', '·', ':']))
+                    .unwrap_or(&clean_ep)
+                    .trim();
+                if !stripped.is_empty() {
+                    format!("{}{}", stripped, ed_tag)
+                } else {
+                    ed_label.to_owned()
+                }
+            } else {
+                ed_label.to_owned()
+            }
         }
     };
 
@@ -516,8 +529,12 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
         p.sub_offset = 0.;
         p.locked = false;
         p.unlock_timer = None;
+        p.intro_ranges.clear();
+        p.thumb_sheets.clear();
         p.session
     });
+    let initial_is_movie = catalogue::is_movie(&context);
+    class("mobilePlayer", "is-movie", initial_is_movie);
     class("mobilePlayer", "touch-locked", false);
     show("unlockTouchBtn", false);
     release_media();
@@ -529,16 +546,16 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
     show("autoNextCard", false);
     show("skipIntroBtn", false);
     html("drawerEpisodesCarousel", "");
-    text("drawerCount", "جاري جلب الحلقات…");
+    text("drawerCount", if initial_is_movie { "" } else { "جاري جلب الحلقات…" });
     backdrop(&art(&context));
     let ep_title = s(&context, "title");
     let series_title = s(&context, "seriesTitle");
     text("hudEpTitle", &ep_title);
     text("hudSeriesTitle", &series_title);
-    text("activeServerLabel", "سينمانا");
     text("activeQualityLabel", "الجودة");
+    text("activeSpeedLabel", &format_rate(resume.rate));
     bridge_metadata(&ep_title, &series_title);
-    loading("جاري تجهيز الحلقة…");
+    loading(if initial_is_movie { "جاري تجهيز الفيلم…" } else { "جاري تجهيز الحلقة…" });
     show_hud(false);
     focus("centerPlay");
     spawn_local(async move {
@@ -559,34 +576,51 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
                 if s(&episode, "artwork").is_empty() {
                     episode["artwork"] = Value::String(art(&context));
                 }
+                let intros: Vec<(f64, f64)> = episode["introRanges"]
+                    .as_array()
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|r| Some((r["start"].as_f64()?, r["end"].as_f64()?)))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let is_movie = catalogue::is_movie(&context)
+                    || catalogue::is_movie(&episode)
+                    || s(&episode, "seriesUrl").is_empty();
                 STATE.with(|c| {
                     let mut p = c.borrow_mut();
                     p.episode = Some(episode.clone());
+                    p.intro_ranges = intros;
                     p.controller = None;
                 });
+                class("mobilePlayer", "is-movie", is_movie);
                 title_ui(&episode);
                 attach_subtitles(&episode);
                 backdrop(&art(&episode));
+                if let Some(video_id) = url.strip_prefix("cinemana:") {
+                    let vid = video_id.to_owned();
+                    spawn_local(async move {
+                        if let Ok(data) = api::call("/api/thumbnails", &[("id", vid)], None).await {
+                            if STATE.with(|c| c.borrow().session == session) {
+                                if let Some(sheets) = data["sheets"].as_array() {
+                                    STATE.with(|c| c.borrow_mut().thumb_sheets = sheets.clone());
+                                }
+                            }
+                        }
+                    });
+                }
                 if !rows(&episode, "directStreams").is_empty() {
                     play_direct(None, resume, false);
                 } else {
-                    error("روابط المشاهدة غير متاحة لهذه الحلقة حالياً.");
+                    error("روابط المشاهدة غير متاحة حالياً.");
                 }
-                let is_movie = s(&context, "mediaType") == "movie"
-                    || s(&context, "type") == "movie"
-                    || s(&episode, "mediaType") == "movie"
-                    || s(&episode, "type") == "movie"
-                    || s(&episode, "seriesUrl").is_empty();
                 let series_url = s(&episode, "seriesUrl");
                 if !is_movie && !series_url.is_empty() {
                     sheets::load_drawer(series_url, session);
                 } else {
-                    text("drawerCount", "فيلم");
+                    text("drawerCount", "");
                     show("drawerEpisodeTools", false);
-                    html(
-                        "drawerEpisodesCarousel",
-                        "<p class=\"empty-note\">أنت تشاهد فيلماً.</p>",
-                    );
+                    html("drawerEpisodesCarousel", "");
                 }
             }
             _ => error("سينمانا غير متاح على اتصالك الحالي. تحقق من الشبكة وأعد المحاولة."),
@@ -595,12 +629,51 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
 }
 
 pub fn quality_height(stream: &Value) -> u32 {
-    s(stream, "quality")
-        .chars()
+    if let Some(h) = stream["height"].as_u64() {
+        if h > 0 {
+            return h as u32;
+        }
+    }
+    let q = s(stream, "quality").to_ascii_lowercase();
+    if q.contains("4k") || q.contains("uhd") || q.contains("2160") {
+        return 2160;
+    }
+    if q.contains("1440") || q.contains("2k") {
+        return 1440;
+    }
+    q.chars()
         .take_while(char::is_ascii_digit)
         .collect::<String>()
         .parse()
         .unwrap_or(0)
+}
+
+pub fn format_rate(rate: f64) -> String {
+    if (rate - rate.round()).abs() < 0.01 {
+        format!("{:.0}×", rate)
+    } else {
+        format!("{rate}×")
+    }
+}
+
+pub fn format_resolution_label(stream: &Value) -> String {
+    let raw = s(stream, "quality");
+    let lower = raw.to_ascii_lowercase();
+    if lower == "4k" || lower.contains("2160") || lower.contains("uhd") {
+        return "4K".into();
+    }
+    let h = quality_height(stream);
+    match h {
+        2160 => "4K".into(),
+        0 => {
+            if !raw.is_empty() {
+                raw
+            } else {
+                "تلقائي".into()
+            }
+        }
+        _ => format!("{h}p"),
+    }
 }
 
 fn initial_index(streams: &[Value]) -> usize {
@@ -714,10 +787,8 @@ fn start_attempt() {
     } else {
         "جاري تحميل الفيديو…"
     });
-    text("activeServerLabel", "سينمانا");
-    let height = quality_height(&selected);
-    let quality = if selected["type"] != "hls" && height > 0 {
-        format!("{height}p")
+    let quality = if selected["type"] != "hls" {
+        format_resolution_label(&selected)
     } else {
         "الجودة".into()
     };
@@ -974,6 +1045,9 @@ pub fn progress() {
     let percent = (time / duration * 100.).clamp(0., 100.);
     style("timelineProgress", "width", &format!("{percent}%"));
     style("timelineThumb", "left", &format!("{percent}%"));
+    let remaining = (duration - time).max(0.);
+    text("hudTimeElapsed", &format_time(time));
+    text("hudTimeRemaining", &format!("-{}", format_time(remaining)));
     text(
         "hudTime",
         &format!("{} / {}", format_time(time), format_time(duration)),
@@ -1012,9 +1086,21 @@ fn intro_end(v: &HtmlVideoElement) -> Option<f64> {
     }) {
         return None;
     }
-    let tracks = v.text_tracks()?;
     let time = v.current_time();
     let duration = v.duration();
+    // 1. Prefer Cinemana's real introSkipping ranges from allVideoInfo
+    let real_end = STATE.with(|c| {
+        c.borrow()
+            .intro_ranges
+            .iter()
+            .find(|(start, end)| *start <= time && time < *end && *end <= duration + 1.0)
+            .map(|(_, end)| (*end).min(duration))
+    });
+    if real_end.is_some() {
+        return real_end;
+    }
+    // 2. Fallback to chapter tracks if present
+    let tracks = v.text_tracks()?;
     (0..tracks.length())
         .filter_map(|index| tracks.get(index))
         .filter(|track| track.kind() == TextTrackKind::Chapters)
@@ -1035,20 +1121,78 @@ fn intro_end(v: &HtmlVideoElement) -> Option<f64> {
         })
 }
 
-fn sync_video_quality() {
-    if !STATE.with(|c| {
+pub fn update_hover_preview(ratio: f64, duration: f64) {
+    let hover_time = (ratio.clamp(0., 1.) * duration).max(0.);
+    text("timelineHoverTime", &format_time(hover_time));
+    style("timelineHoverWrap", "left", &format!("{:.1}%", ratio.clamp(0., 1.) * 100.));
+    show("timelineHoverWrap", true);
+    let sheet_hit = STATE.with(|c| {
         let p = c.borrow();
-        p.metadata && p.episode.is_some()
-    }) {
-        return;
-    }
-    let height = video().video_height();
-    if height > 0 {
-        let quality = format!("{height}p");
-        if let Some(label) = try_el("activeQualityLabel") {
-            if label.text_content().as_deref() != Some(quality.as_str()) {
-                label.set_text_content(Some(&quality));
+        if p.thumb_sheets.is_empty() {
+            return None;
+        }
+        let frame_idx = (hover_time / 10.0).floor() as usize;
+        let mut offset = 0usize;
+        for sheet in &p.thumb_sheets {
+            let rows_count = sheet["rows"].as_u64().unwrap_or(0) as usize;
+            let cap = rows_count * 10;
+            if frame_idx < offset + cap {
+                let local = frame_idx - offset;
+                let col = local % 10;
+                let row = local / 10;
+                let url = s(sheet, "url");
+                if !url.is_empty() {
+                    return Some((url, col * 120, row * 68));
+                }
             }
+            offset += cap;
+        }
+        None
+    });
+    if let Some((url, x, y)) = sheet_hit {
+        style("timelineHoverPreview", "background-image", &format!("url(\"{}\")", url.replace('"', "")));
+        style("timelineHoverPreview", "background-position", &format!("-{x}px -{y}px"));
+        show("timelineHoverPreview", true);
+    } else {
+        show("timelineHoverPreview", false);
+    }
+}
+
+fn sync_video_quality() {
+    let active_stream_label = STATE.with(|c| {
+        let p = c.borrow();
+        if !p.metadata {
+            return None;
+        }
+        p.episode.as_ref().and_then(|ep| {
+            rows(ep, "directStreams")
+                .get(p.stream_index)
+                .filter(|st| st["type"] != "hls")
+                .map(format_resolution_label)
+        })
+    });
+    let quality = if let Some(lbl) = active_stream_label {
+        lbl
+    } else {
+        let w = video().video_width();
+        let h = video().video_height();
+        if w >= 3600 || h >= 2000 {
+            "4K".to_owned()
+        } else if w >= 2400 || h >= 1350 {
+            "1440p".to_owned()
+        } else if w >= 1800 || h >= 1000 {
+            "1080p".to_owned()
+        } else if w >= 1200 || h >= 680 {
+            "720p".to_owned()
+        } else if h > 0 {
+            format!("{h}p")
+        } else {
+            return;
+        }
+    };
+    if let Some(label) = try_el("activeQualityLabel") {
+        if label.text_content().as_deref() != Some(quality.as_str()) {
+            label.set_text_content(Some(&quality));
         }
     }
 }

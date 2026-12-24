@@ -4993,3 +4993,254 @@ html[data-display='tv'] .detail-sheet {
     display: none !important;
   }
 }
+
+/* === ZOET-Web Overhaul: Header, Links, Library, Settings, Movie Mode & Player === */
+a.series-tile {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+}
+
+.top-nav-center {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+html:not([data-display='tv']) #tvNavActions {
+  display: none !important;
+}
+
+html[data-display='desktop'] .top-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+html[data-display='desktop'] .top-nav-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.nav-icon-btn.active {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+}
+
+@media (max-width: 767px) {
+  .top-nav-center {
+    display: none !important;
+  }
+  .nav-icon-btn {
+    display: none !important;
+  }
+}
+
+.library-clear-btn {
+  border: 1px solid rgba(255, 92, 92, 0.35);
+  background: rgba(255, 92, 92, 0.12);
+  color: #ff8a8a;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.library-clear-btn:hover {
+  background: rgba(255, 92, 92, 0.24);
+  color: #fff;
+}
+
+.settings-row-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+}
+
+.settings-select {
+  min-width: 120px;
+  flex-shrink: 0;
+}
+
+/* Movie mode: completely hide episodes drawer & episode controls */
+#mobilePlayer.is-movie .player-sub-drawer,
+#mobilePlayer.is-movie #openEpisodesSheetBtn,
+#mobilePlayer.is-movie #toggleTheaterBtn,
+#mobilePlayer.is-movie .series-only-bar,
+#mobilePlayer.is-movie .auto-next-toast {
+  display: none !important;
+}
+
+#mobilePlayer.is-movie {
+  grid-template-columns: 1fr !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+#mobilePlayer.is-movie .video-stage {
+  width: 100% !important;
+  height: 100dvh !important;
+  flex: 1 1 auto !important;
+}
+
+/* Clean ZOETX + Cinemakom inspired player HUD */
+.player-bar-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 14px 20px !important;
+}
+
+.hud-top-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hud-title-block {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hud-title-block h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-title-block span {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-top-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hud-top-chips .action-capsule {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: rgba(20, 20, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-top-chips .action-capsule.active {
+  background: rgba(255, 255, 255, 0.92);
+  color: #000;
+}
+
+.scrub-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.scrub-row .scrub-line {
+  flex: 1 1 auto;
+  margin: 0 !important;
+}
+
+.scrub-row .time-readout {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.scrub-row .time-remaining {
+  text-align: right;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.timeline-hover-wrap {
+  position: absolute;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.timeline-hover-preview {
+  width: 120px;
+  height: 68px;
+  border-radius: 6px;
+  background-color: #111;
+  background-repeat: no-repeat;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+.timeline-hover-wrap .timeline-hover-time {
+  position: static !important;
+  transform: none !important;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-sub-row.series-only-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .player-bar-top {
+    flex-wrap: wrap !important;
+    padding: 10px 12px !important;
+  }
+  .hud-top-chips {
+    gap: 4px;
+  }
+  .hud-top-chips .action-capsule {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 0.76rem;
+  }
+  .hud-top-chips .desktop-inline-tool {
+    display: none !important;
+  }
+}

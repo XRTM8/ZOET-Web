@@ -27,8 +27,8 @@ pub struct Listing {
 #[derive(Clone, Default)]
 pub struct CatalogFilter {
     pub edition: String, // "all", "original", "dubbed"
-    pub genre: String,   // "all" or genre name
-    pub sort: String,    // "latest", "rating", "year"
+    pub genre: String,   // "all" or Cinemana category ID
+    pub sort: String,    // "desc", "r_desc", "views_desc", "stars_desc", "r_asc", "title_asc"
 }
 
 pub struct State {
@@ -41,6 +41,7 @@ pub struct State {
     pub history: Vec<Value>,
     pub favorites: Vec<Value>,
     pub recent_searches: Vec<String>,
+    pub categories: Vec<Value>,
     pub search_kind: String,
     pub filter: CatalogFilter,
     pub sheet_generation: u64,
@@ -65,11 +66,12 @@ impl Default for State {
             history: read_records("krmzi_hist"),
             favorites: read_records("krmzi_favs"),
             recent_searches: read_string_list("zoet_recent_searches"),
+            categories: vec![],
             search_kind: "all".into(),
             filter: CatalogFilter {
                 edition: "all".into(),
                 genre: "all".into(),
-                sort: "latest".into(),
+                sort: "desc".into(),
             },
             sheet_generation: 0,
             sheet_origin: None,
@@ -248,34 +250,14 @@ pub fn apply_catalog_filters(items: Vec<Value>, filter: &CatalogFilter) -> Vec<V
             if filter.edition != "all" && catalogue::edition(item) != filter.edition {
                 return false;
             }
-            if filter.genre != "all" {
-                let matches_genre = item["genres"]
-                    .as_array()
-                    .is_some_and(|arr| arr.iter().any(|g| g.as_str() == Some(&filter.genre)));
-                if !matches_genre {
-                    return false;
-                }
-            }
             true
         })
         .collect();
 
-    match filter.sort.as_str() {
-        "rating" => {
-            filtered.sort_by(|a, b| {
-                let ra = s(a, "rating").parse::<f64>().unwrap_or(0.0);
-                let rb = s(b, "rating").parse::<f64>().unwrap_or(0.0);
-                rb.total_cmp(&ra)
-            });
-        }
-        "year" => {
-            filtered.sort_by(|a, b| {
-                let ya = s(a, "year").parse::<u32>().unwrap_or(0);
-                let yb = s(b, "year").parse::<u32>().unwrap_or(0);
-                yb.cmp(&ya)
-            });
-        }
-        _ => {}
+    // Server handles desc, r_desc, views_desc, stars_desc, r_asc, and title_asc (per category).
+    // Apply lightweight local tie-break only for title_asc when viewing "all genres".
+    if filter.sort == "title_asc" && filter.genre == "all" {
+        filtered.sort_by(|a, b| s(a, "title").cmp(&s(b, "title")));
     }
     filtered
 }

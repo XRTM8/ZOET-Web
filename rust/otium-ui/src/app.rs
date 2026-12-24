@@ -535,8 +535,15 @@ fn card(item: &Value) -> String {
         .map(|p| format!("<span class=\"poster-progress\"><span style=\"width:{p}%\"></span></span>"))
         .unwrap_or_default();
 
+    let item_url = s(item, "url");
+    let href = if kind == "movie" || kind == "episode" {
+        format!("?watch={}", js_sys::encode_uri_component(&item_url))
+    } else {
+        format!("?series={}", js_sys::encode_uri_component(&item_url))
+    };
+
     format!(
-        "<button class=\"series-tile\" data-action=\"{kind}\" data-url=\"{}\">\
+        "<a class=\"series-tile\" href=\"{}\" data-action=\"{kind}\" data-url=\"{}\">\
           <span class=\"poster-frame\">\
             <img class=\"series-tile-thumb\" src=\"{}\" alt=\"{}\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">\
             <span class=\"poster-gradient\" aria-hidden=\"true\"></span>\
@@ -546,8 +553,9 @@ fn card(item: &Value) -> String {
             <span class=\"series-tile-title\">{}</span>\
             <span class=\"series-tile-meta\">{year_str}</span>\
           </span>\
-        </button>",
-        esc(&s(item, "url")),
+        </a>",
+        esc(&href),
+        esc(&item_url),
         esc(&thumbnail),
         esc(&title),
         esc(&title)
@@ -630,13 +638,27 @@ fn render_grid(id: &str, items: &[Value]) {
     }
 }
 
-fn sync_catalog_filter_bar(raw_items: &[Value]) {
+fn load_categories() {
+    spawn_local(async move {
+        if let Ok(data) = api::call("/api/categories", &[], None).await {
+            if let Some(arr) = data["categories"].as_array() {
+                if !arr.is_empty() {
+                    let cats = arr.clone();
+                    STATE.with(|s| s.borrow_mut().categories = cats);
+                    sync_catalog_filter_bar(&[]);
+                }
+            }
+        }
+    });
+}
+
+fn sync_catalog_filter_bar(_raw_items: &[Value]) {
     if try_el("catalogFilterBar").is_none() {
         return;
     }
-    let (filter, view) = STATE.with(|s| {
+    let (filter, view, categories) = STATE.with(|s| {
         let st = s.borrow();
-        (st.filter.clone(), st.view.clone())
+        (st.filter.clone(), st.view.clone(), st.categories.clone())
     });
     let in_catalog = view == "series" || view == "movies";
     show("catalogFilterBar", in_catalog);
@@ -644,34 +666,26 @@ fn sync_catalog_filter_bar(raw_items: &[Value]) {
         return;
     }
 
-    let mut genres = BTreeSet::new();
-    for item in raw_items {
-        if let Some(arr) = item["genres"].as_array() {
-            for g in arr.iter().filter_map(Value::as_str) {
-                genres.insert(g.to_owned());
-            }
-        }
-    }
     if let Some(select) =
         try_el("genreFilterSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
     {
         let mut opts = String::from("<option value=\"all\">كل التصنيفات</option>");
-        for g in &genres {
-            opts.push_str(&format!(
-                "<option value=\"{}\"{}>{}</option>",
-                esc(g),
-                if filter.genre == *g { " selected" } else { "" },
-                esc(g)
-            ));
+        for cat in &categories {
+            let id = s(cat, "id");
+            let name = s(cat, "name");
+            if !id.is_empty() && !name.is_empty() {
+                opts.push_str(&format!(
+                    "<option value=\"{}\"{}>{}</option>",
+                    esc(&id),
+                    if filter.genre == id { " selected" } else { "" },
+                    esc(&name)
+                ));
+            }
         }
         if select.inner_html() != opts {
             select.set_inner_html(&opts);
         }
-        select.set_value(&if genres.contains(&filter.genre) || filter.genre == "all" {
-            filter.genre.clone()
-        } else {
-            "all".into()
-        });
+        select.set_value(&filter.genre);
     }
     if let Some(sort_sel) =
         try_el("sortFilterSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
@@ -883,9 +897,11 @@ fn render_listing(search: bool) {
 }
 
 fn load_listing(search: bool, reset: bool) {
-    let tasks = STATE.with(|state| {
+    let (tasks, sort_param, genre_param) = STATE.with(|state| {
         let mut state = state.borrow_mut();
         let mode = state.view.clone();
+        let sort_param = state.filter.sort.clone();
+        let genre_param = state.filter.genre.clone();
         let list = if search {
             &mut state.search
         } else {
@@ -910,7 +926,7 @@ fn load_listing(search: bool, reset: bool) {
             );
         }
         if list.pending > 0 {
-            return vec![];
+            return (vec![], sort_param, genre_param);
         }
         let generation = list.generation;
         let query = list.query.clone();
@@ -932,10 +948,12 @@ fn load_listing(search: bool, reset: bool) {
             })
             .collect::<Vec<_>>();
         list.pending = tasks.len();
-        tasks
+        (tasks, sort_param, genre_param)
     });
     render_listing(search);
     for (source, page, generation, query, signal, mode) in tasks {
+        let sort_param = sort_param.clone();
+        let genre_param = genre_param.clone();
         spawn_local(async move {
             let endpoint = if search {
                 "/api/search"
@@ -947,6 +965,11 @@ fn load_listing(search: bool, reset: bool) {
             let mut params = vec![("page", page.to_string())];
             if search {
                 params.push(("q", query));
+            } else {
+                params.push(("sort", sort_param));
+                if !genre_param.is_empty() && genre_param != "all" {
+                    params.push(("genre", genre_param));
+                }
             }
             let result =
                 api::call_with_signal(endpoint, &params, Some(&source), signal.as_ref()).await;
@@ -1066,7 +1089,9 @@ pub fn set_view(view: &str) {
     for (id, active) in [
         ("navCatalogBtn", in_catalog),
         ("openLibraryBtn", view == "library"),
+        ("openLibraryNavBtn", view == "library"),
         ("openSettingsBtn", view == "settings"),
+        ("openSettingsNavBtn", view == "settings"),
         ("tvLibraryBtn", view == "library"),
         ("tvSettingsBtn", view == "settings"),
     ] {
@@ -1933,7 +1958,17 @@ fn click(event: Event) {
     }
     let in_search_grid = target.closest("#searchGrid").ok().flatten().is_some();
     let url = button.get_attribute("data-url").unwrap_or_default();
-    match button.get_attribute("data-action").as_deref() {
+    let action = button.get_attribute("data-action");
+    let is_link_action = matches!(action.as_deref(), Some("series" | "movie" | "episode"));
+    if is_link_action && button.tag_name().eq_ignore_ascii_case("A") {
+        if let Ok(me) = event.clone().dyn_into::<web_sys::MouseEvent>() {
+            if me.button() != 0 || me.ctrl_key() || me.meta_key() || me.shift_key() || me.alt_key() {
+                return;
+            }
+        }
+        event.prevent_default();
+    }
+    match action.as_deref() {
         Some("clear-search-history") => {
             clear_recent_searches();
             render_search_discovery();
@@ -2411,6 +2446,8 @@ pub fn init() {
         }
     });
     on("openSettingsBtn", "click", |_| set_view("settings"));
+    on("openLibraryNavBtn", "click", |_| set_view("library"));
+    on("openSettingsNavBtn", "click", |_| set_view("settings"));
     on("tvLibraryBtn", "click", |_| set_view("library"));
     on("tvSettingsBtn", "click", |_| set_view("settings"));
     on("tvSearchBtn", "click", |_| search_open());
@@ -2427,7 +2464,7 @@ pub fn init() {
             try_el("genreFilterSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
         {
             STATE.with(|s| s.borrow_mut().filter.genre = sel.value());
-            render_listing(false);
+            load_listing(false, true);
         }
     });
     on("sortFilterSelect", "change", |_| {
@@ -2435,8 +2472,85 @@ pub fn init() {
             try_el("sortFilterSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
         {
             STATE.with(|s| s.borrow_mut().filter.sort = sel.value());
-            render_listing(false);
+            load_listing(false, true);
         }
+    });
+
+    // Settings web preferences wiring
+    if let Some(sel) =
+        try_el("prefQualitySelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+    {
+        let mode = storage("krmzi_quality_mode").unwrap_or_default();
+        let pref = storage("krmzi_pref_quality").unwrap_or_default();
+        sel.set_value(if mode == "manual" && !pref.is_empty() {
+            &pref
+        } else {
+            "auto"
+        });
+    }
+    on("prefQualitySelect", "change", |_| {
+        if let Some(sel) =
+            try_el("prefQualitySelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+        {
+            let v = sel.value();
+            if v == "auto" {
+                store("krmzi_quality_mode", "auto");
+                store("krmzi_pref_quality", "");
+            } else {
+                store("krmzi_quality_mode", "manual");
+                store("krmzi_pref_quality", &v);
+            }
+            notify("تم حفظ الجودة الافتراضية");
+        }
+    });
+    if let Some(sel) =
+        try_el("prefSubSizeSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+    {
+        sel.set_value(&storage("zoet_sub_size").unwrap_or_else(|| "medium".into()));
+    }
+    on("prefSubSizeSelect", "change", |_| {
+        if let Some(sel) =
+            try_el("prefSubSizeSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+        {
+            store("zoet_sub_size", &sel.value());
+            player::apply_sub_size();
+            notify("تم تحديث حجم الترجمة");
+        }
+    });
+    if let Some(sel) =
+        try_el("prefSubColorSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+    {
+        sel.set_value(&storage("zoet_sub_color").unwrap_or_else(|| "yellow".into()));
+    }
+    on("prefSubColorSelect", "change", |_| {
+        if let Some(sel) =
+            try_el("prefSubColorSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+        {
+            let key = sel.value();
+            store("zoet_sub_color", &key);
+            if let Some((_, _, hex)) = player::SUB_COLORS.iter().find(|(k, _, _)| *k == key) {
+                player::apply_sub_color(hex);
+            }
+            notify("تم تحديث لون الترجمة");
+        }
+    });
+    if let Some(sel) =
+        try_el("prefFitSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+    {
+        sel.set_value(&storage("otium_fit_mode").unwrap_or_else(|| "contain".into()));
+    }
+    on("prefFitSelect", "change", |_| {
+        if let Some(sel) =
+            try_el("prefFitSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+        {
+            player::controls::apply_fit_mode(&sel.value());
+        }
+    });
+    on("settingsClearFavsBtn", "click", |_| {
+        STATE.with(|state| state.borrow_mut().favorites.clear());
+        store("krmzi_favs", "[]");
+        render_library();
+        notify("تم مسح المفضلة");
     });
 
     let sync_desktop_search = |immediate: bool| {
@@ -2779,4 +2893,14 @@ pub fn init() {
     }
     show("bootStatus", false);
     set_view("series");
+    load_categories();
+    if let Ok(search) = window().location().search() {
+        if let Ok(params) = web_sys::UrlSearchParams::new_with_str(&search) {
+            if let Some(watch_url) = params.get("watch").filter(|u| !u.is_empty()) {
+                player::open_episode(watch_url, None);
+            } else if let Some(series_url) = params.get("series").filter(|u| !u.is_empty()) {
+                open_series(series_url);
+            }
+        }
+    }
 }

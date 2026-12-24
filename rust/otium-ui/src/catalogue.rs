@@ -149,14 +149,54 @@ pub fn edition(value: &Value) -> &'static str {
     }
 }
 
+pub fn is_movie(value: &Value) -> bool {
+    let kind_code = field(value, "kind");
+    if kind_code == "1" {
+        return true;
+    }
+    if kind_code == "2" {
+        return false;
+    }
+    if value["mediaType"] == "movie" || value["type"] == "movie" {
+        return true;
+    }
+    if value["mediaType"] == "series" || value["type"] == "series" {
+        return false;
+    }
+    let url = value["url"].as_str().unwrap_or("");
+    if url.contains("/series/") {
+        return false;
+    }
+    let root = field(value, "rootSeries");
+    root == "0"
+}
+
+pub fn episode_flag_label(ep_num: &str, flag: &str) -> String {
+    let clean = number(ep_num);
+    if clean.is_empty() || clean == "0" {
+        return String::new();
+    }
+    let Ok(n) = clean.parse::<u32>() else {
+        return format!("الحلقة {clean}");
+    };
+    match flag.trim() {
+        "1000" => format!("الحلقة {n} (الأخيرة)"),
+        "0001" => format!("الحلقة {}", n.saturating_sub(1).max(1)),
+        "1001" => format!("الحلقة {} (الأخيرة)", n.saturating_sub(1).max(1)),
+        "0010" => format!("الحلقة {n} و {}", n + 1),
+        "0020" | "0100" => format!("الحلقة {n} - {}", n + 2),
+        _ => format!("الحلقة {n}"),
+    }
+}
+
 fn kind(value: &Value) -> &'static str {
-    if value["type"] == "series"
+    if is_movie(value) {
+        "movie"
+    } else if value["type"] == "series"
         || value["mediaType"] == "series"
         || value["url"].as_str().unwrap_or("").contains("/series/")
     {
         "series"
-    } else if value["type"] == "movie" || value["mediaType"] == "movie" {
-        "movie"
     } else {
         "episode"
     }
@@ -179,8 +219,11 @@ fn number(value: &str) -> String {
 }
 
 pub fn episode_number(value: &Value) -> String {
+    if is_movie(value) {
+        return String::new();
+    }
     let explicit = field(value, "episodeNum");
-    if !explicit.is_empty() {
+    if !explicit.is_empty() && explicit != "0" {
         return number(&explicit);
     }
     let title: String = field(value, "title").chars().map(digit).collect();
@@ -195,6 +238,7 @@ pub fn episode_number(value: &Value) -> String {
                     .collect::<String>(),
             )
         })
+        .filter(|n| !n.is_empty() && n != "0")
         .unwrap_or_default()
 }
 

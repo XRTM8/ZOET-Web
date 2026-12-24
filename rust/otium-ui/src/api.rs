@@ -32,9 +32,25 @@ fn encoded(value: &str) -> String {
         .unwrap_or_default()
 }
 
-// Cinemana's public web client encodes a UTF-8 keyword as unpadded Base64URL.
+fn percent_encode_component(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() * 2);
+    for b in input.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push('%');
+            out.push_str(&format!("{b:02X}"));
+        }
+    }
+    out
+}
+
+// Cinemana decodes `urldecode(base64decode(segment))`.
+// Percent-encoding the query, then base64url-encoding keeps literal '+', '%',
+// '&', Arabic, and punctuation intact.
 fn search_keyword(value: &str) -> String {
-    URL_SAFE_NO_PAD.encode(value.as_bytes())
+    let pct = percent_encode_component(value.trim());
+    URL_SAFE_NO_PAD.encode(pct.as_bytes())
 }
 
 fn parameter<'a>(params: &'a [(&str, String)], name: &str) -> &'a str {
@@ -167,11 +183,116 @@ fn root_id(item: &Value) -> String {
     }
 }
 
+fn is_placeholder_image(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    lower.is_empty()
+        || lower.contains("loading.gif")
+        || lower.contains("not_available.jpg")
+        || lower.contains("defaultimages/")
+}
+
+fn clean_image_url(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if is_placeholder_image(trimmed) {
+        return String::new();
+    }
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        trimmed.to_owned()
+    } else if trimmed.starts_with('/') {
+        format!("https://cnth2.shabakaty.com{trimmed}")
+    } else {
+        format!("https://cnth2.shabakaty.com/{trimmed}")
+    }
+}
+
 fn artwork(item: &Value) -> String {
-    first_text(
-        item,
-        &["imgObjUrl", "imgMediumThumbObjUrl", "imgThumbObjUrl"],
-    )
+    for key in ["imgObjUrl", "imgMediumThumbObjUrl", "imgThumbObjUrl"] {
+        let val = clean_image_url(&text(item, key));
+        if !val.is_empty() {
+            return val;
+        }
+    }
+    String::new()
+}
+
+fn card_artwork(item: &Value) -> String {
+    for key in ["imgMediumThumbObjUrl", "imgObjUrl", "imgThumbObjUrl"] {
+        let val = clean_image_url(&text(item, key));
+        if !val.is_empty() {
+            return val;
+        }
+    }
+    String::new()
+}
+
+fn normalize_sort_code(raw: &str, for_category: bool) -> &'static str {
+    match raw.trim() {
+        "desc" | "latest" | "default" => "desc",
+        "asc" => "asc",
+        "r_desc" | "year_desc" | "year" => "r_desc",
+        "r_asc" => "r_asc",
+        "views_desc" | "views" | "popular" => "views_desc",
+        "stars_desc" | "rating" | "rating_desc" => "stars_desc",
+        "title_asc" if for_category => "title_asc",
+        "title_desc" if for_category => "title_desc",
+        _ => "desc",
+    }
+}
+
+fn parse_intro_ranges(raw: &Value) -> Vec<Value> {
+    let Some(arr) = raw.as_array() else {
+        return vec![];
+    };
+    let mut ranges = Vec::new();
+    for entry in arr {
+        let start = text(entry, "start").parse::<f64>().unwrap_or(-1.0);
+        let end = text(entry, "end").parse::<f64>().unwrap_or(-1.0);
+        if start.is_finite() && end.is_finite() && start >= 0.0 && end > start + 1.0 {
+            ranges.push(json!({ "start": start, "end": end }));
+        }
+    }
+    ranges.sort_by(|a, b| {
+        a["start"]
+            .as_f64()
+            .unwrap_or(0.0)
+            .total_cmp(&b["start"].as_f64().unwrap_or(0.0))
+    });
+    ranges
+}
+
+fn quality_rank(raw: &str) -> u32 {
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("4k") || lower.contains("uhd") || lower.contains("2160") {
+        return 2160;
+    }
+    if lower.contains("2k") || lower.contains("qhd") || lower.contains("1440") {
+        return 1440;
+    }
+    if lower.contains("fhd") || lower.contains("1080") {
+        return 1080;
+    }
+    lower
+        .chars()
+        .skip_while(|c| !c.is_ascii_digit())
+        .take_while(char::is_ascii_digit)
+        .collect::<String>()
+        .parse::<u32>()
+        .unwrap_or(0)
+}
+
+fn format_quality_label(raw: &str) -> String {
+    let h = quality_rank(raw);
+    match h {
+        2160 => "4K".to_owned(),
+        0 => {
+            if raw.trim().is_empty() {
+                "تلقائي".to_owned()
+            } else {
+                raw.trim().to_owned()
+            }
+        }
+        _ => format!("{h}p"),
+    }
 }
 
 fn title(item: &Value) -> String {
@@ -231,21 +352,30 @@ fn card(item: &Value) -> Value {
         }
     }
     let genres = extract_genres(item);
+    let raw_year = text(item, "year");
+    let year = raw_year
+        .parse::<u32>()
+        .ok()
+        .filter(|&y| (1900..=2035).contains(&y))
+        .map(|y| y.to_string())
+        .unwrap_or_default();
+    let thumb = card_artwork(item);
+    let full_art = artwork(item);
     let mut obj = json!({
         "url": format!("cinemana:{}", text(item, "nb")),
         "title": primary_title,
         "ar_title": text(item, "ar_title"),
         "en_title": text(item, "en_title"),
         "other_title": text(item, "other_title"),
-        "thumbnail": artwork(item),
-        "artwork": artwork(item),
+        "thumbnail": thumb,
+        "artwork": full_art,
         "seriesTitle": primary_title,
         "source": "cinemana",
         "aliases": aliases,
         "edition": catalogue::edition(item),
         "mediaType": if movie { "movie" } else { "series" },
-        "type": if movie { "episode" } else { "series" },
-        "year": text(item, "year"),
+        "type": if movie { "movie" } else { "series" },
+        "year": year,
         "rating": text(item, "stars"),
         "seriesUrl": if movie { String::new() } else { format!("cinemana:{}", root_id(item)) }
     });
@@ -316,21 +446,98 @@ pub async fn call_with_signal(
         }
         "/api/series" | "/api/episodes" => {
             let movie = endpoint == "/api/episodes";
-            let path = format!(
-                "{}/level/0/itemsPerPage/24/page/{provider_page}/",
-                if movie {
-                    "latestMovies"
+            let kind_code = if movie { 1 } else { 2 };
+            let sort_param = parameter(params, "sort");
+            let genre_param = parameter(params, "genre");
+            let key = if movie { "episodes" } else { "series" };
+            if !genre_param.is_empty() && genre_param != "all" {
+                let orderby = normalize_sort_code(sort_param, true);
+                let offset = (page - 1) * 30;
+                let path = format!(
+                    "videosByCategory?categoryID={}&orderby={orderby}&videoKind={kind_code}&offset={offset}&level=0",
+                    encoded(genre_param)
+                );
+                let data = cinemana_request(&path, signal).await?;
+                let items: Vec<Value> = data["info"]
+                    .as_array()
+                    .map(|arr| arr.iter().map(card).collect())
+                    .unwrap_or_default();
+                let has_next = items.len() >= 30;
+                let mut result = json!({
+                    "page": page,
+                    "hasNext": has_next,
+                    "nextPage": if has_next { Some(page + 1) } else { None }
+                });
+                result[key] = Value::Array(items);
+                Ok(result)
+            } else {
+                let sort = normalize_sort_code(sort_param, false);
+                let path = if sort == "desc" {
+                    format!(
+                        "{}/level/0/itemsPerPage/24/page/{provider_page}/",
+                        if movie { "latestMovies" } else { "latestSeries" }
+                    )
                 } else {
-                    "latestSeries"
+                    format!(
+                        "video/V/2/itemsPerPage/24/level/0/videoKind/{kind_code}/sortParam/{sort}/pageNumber/{provider_page}"
+                    )
+                };
+                let data = cinemana_request(&path, signal).await?;
+                Ok(paginated(
+                    rows(&data).iter().map(card).collect(),
+                    page,
+                    key,
+                    24,
+                ))
+            }
+        }
+        "/api/categories" => {
+            let (main, sub) = futures_util::future::join(
+                cinemana_request("mainCategories?lang=ar", signal),
+                cinemana_request("subCategories?lang=ar", signal),
+            )
+            .await;
+            let mut seen = std::collections::HashSet::new();
+            let mut cats = Vec::new();
+            for data in [main, sub].into_iter().flatten() {
+                for row in rows(&data) {
+                    let id = text(&row, "nb");
+                    let name = first_text(&row, &["title", "ar_title", "en_title"]);
+                    if !id.is_empty() && !name.is_empty() && seen.insert(id.clone()) {
+                        cats.push(json!({ "id": id, "name": name }));
+                    }
                 }
-            );
-            let data = cinemana_request(&path, signal).await?;
-            Ok(paginated(
-                rows(&data).iter().map(card).collect(),
-                page,
-                if movie { "episodes" } else { "series" },
-                24,
-            ))
+            }
+            Ok(json!({ "categories": cats }))
+        }
+        "/api/thumbnails" => {
+            let id = parameter(params, "id");
+            if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+                return Ok(json!({ "sheets": [] }));
+            }
+            let data = cinemana_request(&format!("video_thumbnails/video_id/{id}"), signal).await?;
+            let sheets: Vec<Value> = data["videoThumbnails"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|s| {
+                            let h = text(s, "height").parse::<u32>().unwrap_or(0);
+                            if h < 68 {
+                                return None;
+                            }
+                            let raw_url = first_text(s, &["sprite_url", "url"]);
+                            let url = clean_image_url(&raw_url);
+                            if url.is_empty() {
+                                return None;
+                            }
+                            let rows_count = h / 68;
+                            let order = text(s, "order").parse::<u32>().unwrap_or(0);
+                            Some(json!({ "url": url, "rows": rows_count, "order": order }))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            Ok(json!({ "sheets": sheets }))
         }
         "/api/search" => {
             let query = parameter(params, "q")
@@ -404,20 +611,27 @@ pub async fn call_with_signal(
                 .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
                 .ok_or_else(|| "مرجع سينمانا غير صالح".to_owned())?;
             let series = endpoint == "/api/series/detail";
-            let second = if series {
-                "videoSeason"
+            let fresh = parameter(params, "fresh") == "1";
+            let second_path = if series {
+                format!("videoSeason/id/{id}")
+            } else if fresh {
+                format!("transcoddedFiles/id/{id}?_={}", js_sys::Date::now() as u64)
             } else {
-                "transcoddedFiles"
+                format!("transcoddedFiles/id/{id}")
             };
             let (info, data) = futures_util::future::try_join(
                 cinemana_request(&format!("allVideoInfo/id/{id}"), signal),
-                cinemana_request(&format!("{second}/id/{id}"), signal),
+                cinemana_request(&second_path, signal),
             )
             .await?;
             let mut result = card(&info);
             result["poster"] = json!(artwork(&info));
             result["story"] = json!(first_text(&info, &["ar_content", "en_content"]));
             result["duration"] = json!(first_text(&info, &["duration", "time"]));
+            let intros = parse_intro_ranges(&info["introSkipping"]);
+            if !intros.is_empty() {
+                result["introRanges"] = json!(intros);
+            }
             let actors = extract_actors(&info);
             if !actors.is_empty() {
                 result["actors"] = json!(actors);
@@ -428,13 +642,21 @@ pub async fn call_with_signal(
                     .map(|item| {
                         let mut episode = card(item);
                         let num = text(item, "episodeNummer");
+                        let flag = text(item, "episode_flag");
                         let season = first_text(item, &["season"]);
-                        episode["episodeNum"] = json!(num);
+                        let label = catalogue::episode_flag_label(&num, &flag);
+                        episode["episodeNum"] = json!(if num == "0" { String::new() } else { num.clone() });
+                        episode["episodeFlag"] = json!(flag);
                         episode["type"] = json!("episode");
+                        episode["mediaType"] = json!("series");
                         episode["edition"] = json!(catalogue::edition(&info));
-                        episode["season"] = json!(if season.is_empty() { "1" } else { &season });
+                        episode["season"] = json!(if season.is_empty() || season == "0" { "1" } else { &season });
                         episode["seriesUrl"] = json!(format!("cinemana:{}", root_id(&info)));
-                        episode["title"] = json!(format!("الحلقة {num}"));
+                        episode["title"] = json!(if label.is_empty() {
+                            format!("الحلقة {num}")
+                        } else {
+                            label
+                        });
                         episode
                     })
                     .collect();
@@ -451,28 +673,29 @@ pub async fn call_with_signal(
                     || text(&info, "mediaType") == "movie"
                     || text(&info, "type") == "movie"
                     || (text(&info, "rootSeries") == "0" && text(&info, "kind") != "2");
-                result["type"] = json!("episode");
-                result["mediaType"] = if is_movie {
-                    json!("movie")
-                } else {
-                    json!("series")
-                };
+                result["type"] = json!(if is_movie { "movie" } else { "episode" });
+                result["mediaType"] = json!(if is_movie { "movie" } else { "series" });
                 if is_movie {
                     result["seriesUrl"] = json!("");
                 }
-                let streams: Vec<Value> = rows(&data)
+                let mut seen_urls = std::collections::HashSet::new();
+                let mut streams: Vec<Value> = rows(&data)
                     .iter()
                     .filter_map(|file| {
                         let container = text(file, "container").to_lowercase();
                         let url = text(file, "videoUrl");
                         if !url.starts_with("https://")
                             || !["mp4", "m3u8", "hls"].contains(&container.as_str())
+                            || !seen_urls.insert(url.clone())
                         {
                             return None;
                         }
-                        let quality = first_text(file, &["resolution"]);
+                        let raw_q = first_text(file, &["resolution"]);
+                        let label = format_quality_label(&raw_q);
+                        let height = quality_rank(&raw_q);
                         let mut stream = json!({
-                            "quality": if quality.is_empty() { "تلقائي" } else { &quality },
+                            "quality": label,
+                            "height": height,
                             "url": url,
                             "provider": "cinemana"
                         });
@@ -482,10 +705,15 @@ pub async fn call_with_signal(
                         Some(stream)
                     })
                     .collect();
+                streams.sort_by(|a, b| {
+                    let ha = a["height"].as_u64().unwrap_or(0);
+                    let hb = b["height"].as_u64().unwrap_or(0);
+                    hb.cmp(&ha)
+                });
                 if streams.is_empty() {
                     return Err("روابط سينمانا غير متاحة على شبكتك".to_owned());
                 }
-                let subtitles: Vec<Value> = rows(&info["translations"])
+                let mut subtitles: Vec<Value> = rows(&info["translations"])
                     .iter()
                     .filter_map(|track| {
                         let url = text(track, "file");
@@ -503,19 +731,32 @@ pub async fn call_with_signal(
                         Some(json!({ "url": url, "lang": lang, "label": label }))
                     })
                     .collect();
+                subtitles.sort_by_key(|s| match text(s, "lang").as_str() {
+                    "ar" => 0,
+                    "en" => 1,
+                    _ => 2,
+                });
                 result["directStreams"] = json!(streams);
                 result["servers"] = json!([]);
                 result["subtitles"] = json!(subtitles);
-                result["episodeNum"] = json!(text(&info, "episodeNummer"));
-                result["season"] = json!(first_text(&info, &["season"]));
-                result["isSuccess"] = json!(true);
-                if text(&info, "kind") != "1" {
-                    result["title"] = json!(format!(
-                        "{} · الحلقة {}",
-                        title(&info),
-                        text(&info, "episodeNummer")
-                    ));
+                if is_movie {
+                    result["episodeNum"] = json!("");
+                    result["season"] = json!("");
+                    result["title"] = json!(title(&info));
+                } else {
+                    let num = text(&info, "episodeNummer");
+                    let flag = text(&info, "episode_flag");
+                    let ep_label = catalogue::episode_flag_label(&num, &flag);
+                    result["episodeNum"] = json!(if num == "0" { String::new() } else { num });
+                    result["episodeFlag"] = json!(flag);
+                    result["season"] = json!(first_text(&info, &["season"]));
+                    result["title"] = json!(if ep_label.is_empty() {
+                        title(&info)
+                    } else {
+                        format!("{} · {ep_label}", title(&info))
+                    });
                 }
+                result["isSuccess"] = json!(true);
             }
             Ok(result)
         }
@@ -527,13 +768,22 @@ pub async fn call_with_signal(
 mod tests {
     use super::*;
     #[test]
-    fn cinemana_search_uses_unpadded_utf8_base64url() {
-        assert_eq!(search_keyword("الخليفة"), "2KfZhNiu2YTZitmB2Kk");
-        assert_eq!(search_keyword("The Last of Us"), "VGhlIExhc3Qgb2YgVXM");
-        for query in ["الخليفة", "Test / title + 2", "أنت من أحب"] {
+    fn cinemana_search_preserves_special_chars_and_utf8() {
+        for query in ["الخليفة", "Test / title + 2", "c++", "100%", "أنت من أحب"] {
             let encoded = search_keyword(query);
             assert!(!encoded.contains(['+', '/', '=']));
-            assert_eq!(URL_SAFE_NO_PAD.decode(encoded).unwrap(), query.as_bytes());
+            let decoded = String::from_utf8(URL_SAFE_NO_PAD.decode(encoded).unwrap()).unwrap();
+            assert_eq!(decoded, percent_encode_component(query.trim()));
         }
+    }
+
+    #[test]
+    fn quality_labels_map_4k_and_standard_heights() {
+        assert_eq!(format_quality_label("2160p"), "4K");
+        assert_eq!(format_quality_label("mp4-4k"), "4K");
+        assert_eq!(format_quality_label("1080p"), "1080p");
+        assert_eq!(format_quality_label("720"), "720p");
+        assert_eq!(format_quality_label("m480"), "480p");
+        assert_eq!(format_quality_label(""), "تلقائي");
     }
 }

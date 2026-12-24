@@ -42,7 +42,19 @@ pub fn init_progress_hook() {
     cb.forget();
 }
 
+fn is_native_android() -> bool {
+    Reflect::get(window().as_ref(), &"KrmziBridge".into())
+        .ok()
+        .is_some_and(|v| !v.is_undefined() && !v.is_null())
+}
+
 pub fn check_updates(manual: bool) {
+    if !is_native_android() {
+        if manual {
+            app::notify("نسخة الويب تتحدّث تلقائياً");
+        }
+        return;
+    }
     if manual {
         text("checkUpdateBtnText", "جاري الفحص…");
     }
@@ -111,6 +123,9 @@ pub fn check_updates_manual() {
 }
 
 pub fn check_updates_auto() {
+    if !is_native_android() {
+        return;
+    }
     let last = storage("zoet_update_checked")
         .and_then(|s| s.parse::<f64>().ok())
         .unwrap_or(0.0);

@@ -16,7 +16,8 @@ pub fn set_speed(rate: f64) {
     let rate = rate.clamp(0.5, 2.0);
     video().set_playback_rate(rate);
     STATE.with(|c| c.borrow_mut().settings.rate = rate);
-    pill(&format!("السرعة: {rate}×"));
+    text("activeSpeedLabel", &format_rate(rate));
+    pill(&format!("السرعة: {}", format_rate(rate)));
 }
 
 pub fn reveal_unlock_pill() {
@@ -69,6 +70,12 @@ pub fn reset_sub_delay() {
 
 pub fn skip_intro() {
     let v = video();
+    if let Some(end) = intro_end(&v) {
+        v.set_current_time(end);
+        progress();
+        pill("تم تخطي شارة البداية");
+        return;
+    }
     let cur = v.current_time();
     let dur = v.duration();
     if dur > 0. && cur < dur {
@@ -751,8 +758,8 @@ pub fn bind_controls() {
             progress();
         }
     });
-    on("openServersSheetBtn", "click", |_| sheets::open_sources());
     on("openQualitySheetBtn", "click", |_| sheets::open_quality());
+    on("openSpeedSheetBtn", "click", |_| sheets::open_tools_sheet());
     on("openEpisodesSheetBtn", "click", |_| sheets::all_episodes());
     on("playerEditionBtn", "click", |_| {
         let current_ed = STATE.with(|c| {
@@ -814,17 +821,14 @@ pub fn bind_controls() {
             let v = video();
             if v.duration().is_finite() && rect.width() > 0. {
                 let ratio = ((event.client_x() as f64 - rect.left()) / rect.width()).clamp(0., 1.);
-                let hover_time = ratio * v.duration();
-                text("timelineHoverTime", &format_time(hover_time));
-                style("timelineHoverTime", "left", &format!("{:.1}%", ratio * 100.));
-                show("timelineHoverTime", true);
+                update_hover_preview(ratio, v.duration());
             }
             if bar.has_pointer_capture(event.pointer_id()) {
                 pointer_seek(&event);
             }
         }
     });
-    on("timelineBar", "pointerleave", |_| show("timelineHoverTime", false));
+    on("timelineBar", "pointerleave", |_| show("timelineHoverWrap", false));
     on("timelineBar", "pointerup", |event| {
         if let Ok(event) = event.dyn_into::<PointerEvent>() {
             if let Some(bar) = try_el("timelineBar") {
