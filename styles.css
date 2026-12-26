@@ -5506,3 +5506,23 @@ video::cue {
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
+
+/* Hybrid LTR chrome + RTL Arabic reading surfaces */
+.detail-story,
+.settings-desc,
+.settings-row-sub,
+#desktopSearchInput,
+#mobileSearchInput,
+input[type="search"] {
+  direction: rtl;
+  unicode-bidi: plaintext;
+}
+.detail-story,
+.settings-desc,
+.settings-row-sub {
+  text-align: right;
+}
+.detail-meta-duration {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
