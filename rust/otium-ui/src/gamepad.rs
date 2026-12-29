@@ -168,7 +168,11 @@ fn handle_button(btn: usize, just_pressed: bool) {
         0 => {
             if !just_pressed { return; }
             if app::is_sheet_open() {
-                if let Some(active) = document().active_element().and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
+                if let Some(active) = document()
+                    .active_element()
+                    .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
+                    .filter(|e| !matches!(e.tag_name().as_str(), "BODY" | "HTML"))
+                {
                     active.click();
                 }
             } else if player::is_open() {
@@ -185,7 +189,11 @@ fn handle_button(btn: usize, just_pressed: bool) {
                 } else {
                     player::toggle();
                 }
-            } else if let Some(active) = document().active_element().and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
+            } else if let Some(active) = document()
+                .active_element()
+                .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
+                .filter(|e| !matches!(e.tag_name().as_str(), "BODY" | "HTML"))
+            {
                 active.click();
             } else {
                 app::remote_focus_key("ArrowDown");
@@ -315,7 +323,11 @@ fn handle_button(btn: usize, just_pressed: bool) {
         // Button 14: D-pad Left
         14 => {
             if player::is_open() && !app::is_sheet_open() {
-                player::seek(-5.0);
+                if player::is_hud_visible() {
+                    player::remote_arrow("arrowleft");
+                } else {
+                    player::seek(-5.0);
+                }
             } else {
                 app::remote_focus_key("ArrowLeft");
             }
@@ -324,7 +336,11 @@ fn handle_button(btn: usize, just_pressed: bool) {
         // Button 15: D-pad Right
         15 => {
             if player::is_open() && !app::is_sheet_open() {
-                player::seek(5.0);
+                if player::is_hud_visible() {
+                    player::remote_arrow("arrowright");
+                } else {
+                    player::seek(5.0);
+                }
             } else {
                 app::remote_focus_key("ArrowRight");
             }

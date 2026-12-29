@@ -158,7 +158,10 @@ pub fn resolve_api_url(url: &str) -> String {
             .or_else(|| crate::dom::storage("otium_server_url"))
         {
             let clean = custom.trim().trim_end_matches('/');
-            if !clean.is_empty() {
+            let lower = clean.to_ascii_lowercase();
+            if (lower.starts_with("https://") || lower.starts_with("http://"))
+                && !clean.bytes().any(|b| b < 0x20 || b == 0x7f)
+            {
                 return format!("{clean}{url}");
             }
         }
@@ -247,7 +250,12 @@ fn parse_intro_ranges(raw: &Value) -> Vec<Value> {
     for entry in arr {
         let start = text(entry, "start").parse::<f64>().unwrap_or(-1.0);
         let end = text(entry, "end").parse::<f64>().unwrap_or(-1.0);
-        if start.is_finite() && end.is_finite() && start >= 0.0 && end > start + 1.0 {
+        if start.is_finite()
+            && end.is_finite()
+            && start >= 0.0
+            && end > start + 1.0
+            && end - start <= 600.0
+        {
             ranges.push(json!({ "start": start, "end": end }));
         }
     }
@@ -636,8 +644,15 @@ pub async fn call_with_signal(
                 cinemana_request(&adv_series, signal),
             )
             .await;
-            let data = primary_res?;
-            let primary_rows = rows(&data);
+            if signal.is_some_and(AbortSignal::aborted) {
+                return Err("cancelled".to_owned());
+            }
+            let primary_err = primary_res.as_ref().err().cloned();
+            let primary_rows = primary_res.map(|d| rows(&d)).unwrap_or_default();
+            let any_adv_ok = adv_movies_res.is_ok() || adv_series_res.is_ok();
+            if primary_err.is_some() && !any_adv_ok {
+                return Err(primary_err.unwrap_or_else(|| "تعذر البحث في سينمانا".to_owned()));
+            }
             let mut has_next = primary_rows.len() >= 12;
             let mut seen_adv = std::collections::HashSet::new();
             let mut items: Vec<Value> = Vec::new();
@@ -814,9 +829,8 @@ pub async fn call_with_signal(
                     .iter()
                     .filter_map(|track| {
                         let url = text(track, "file");
-                        if text(track, "extention").to_lowercase() != "vtt"
-                            || !url.starts_with("https://")
-                        {
+                        let ext = text(track, "extention").to_lowercase();
+                        if !matches!(ext.as_str(), "vtt" | "srt") || !url.starts_with("https://") {
                             return None;
                         }
                         let lang = text(track, "type");

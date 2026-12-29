@@ -137,7 +137,9 @@ pub fn check_updates_auto() {
 }
 
 pub fn trigger_download(url: &str, sha256: &str) {
-    if !url.starts_with("https://") {
+    let trusted = url.starts_with("https://github.com/XRTM8/ZOET/releases/")
+        || url.starts_with("https://objects.githubusercontent.com/");
+    if !trusted {
         app::notify("رابط التحديث غير آمن");
         return;
     }
@@ -148,7 +150,11 @@ pub fn trigger_download(url: &str, sha256: &str) {
     if native.is_undefined() {
         let fallback = app::native_call("openDownloadUrl", &[JsValue::from_str(url)]);
         if fallback.is_undefined() {
-            let _ = window().open_with_url_and_target(url, "_blank");
+            let _ = window().open_with_url_and_target_and_features(
+                url,
+                "_blank",
+                "noopener,noreferrer",
+            );
         }
     }
 }

@@ -1,7 +1,7 @@
 use crate::{
     api, catalogue,
     dom::*,
-    icons, player, search,
+    icons, pill, player, search,
     state::{
         apply_catalog_filters, clear_recent_searches, episode_progress_pct, read_records,
         save_recent_search, upsert_history, Listing, Page, State, STATE,
@@ -78,15 +78,22 @@ pub fn restore_focus() {
 
 pub fn close_sheet() {
     player::sheet_closed();
-    STATE.with(|s| {
+    let origin = STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.sheet_generation += 1;
-        show("sheetBackdrop", false);
-        if let Some(origin) = s.sheet_origin.take() {
-            let _ = origin.focus();
-            tv_nav::tv_scroll_into_view(&origin);
+        if let Some(abort) = s.sheet_abort.take() {
+            abort.abort();
         }
+        show("sheetBackdrop", false);
+        s.sheet_origin.take()
     });
+    if let Some(origin) = origin.filter(|el| el.is_connected()) {
+        let _ = origin.focus();
+        tv_nav::tv_scroll_into_view(&origin);
+    } else {
+        let view = current_view();
+        tv_nav::restore_view_focus(&view);
+    }
 }
 
 pub fn known_series() -> Vec<Value> {
@@ -187,15 +194,31 @@ fn render_continue_strip() {
     };
     let (visible, html_markup) = STATE.with(|state| {
         let state = state.borrow();
-        if state.view != "series" || state.history.is_empty() {
+        if (state.view != "series" && state.view != "movies") || state.history.is_empty() {
             return (false, String::new());
         }
-        let item = &state.history[0];
+        let item = if state.view == "movies" {
+            state
+                .history
+                .iter()
+                .find(|h| s(h, "mediaType") == "movie" || s(h, "type") == "movie")
+        } else {
+            state.history.first()
+        };
+        let Some(item) = item else {
+            return (false, String::new());
+        };
         let url = s(item, "url");
-        if url.is_empty() {
+        if url.is_empty() || !safe_media_ref(&url) {
             return (false, String::new());
         }
-        let title = s(item, "title");
+        let raw_title = s(item, "title");
+        let series_title = s(item, "seriesTitle");
+        let title = if !series_title.is_empty() && !raw_title.contains(&series_title) {
+            format!("{series_title} · {raw_title}")
+        } else {
+            raw_title
+        };
         let t = item["currentTime"].as_f64().unwrap_or(0.);
         let d = item["duration"].as_f64().unwrap_or(0.);
         let pct = if d > 10. {
@@ -209,12 +232,15 @@ fn render_continue_strip() {
             String::new()
         };
         let bar = if pct > 0 {
-            format!("<span class=\"continue-progress\"><span style=\"width:{pct}%\"></span></span>")
+            format!(
+                "<span class=\"continue-progress\"><span style=\"transform:scaleX({:.3})\"></span></span>",
+                (pct as f64) / 100.0
+            )
         } else {
             String::new()
         };
         let markup = format!(
-            "<button class=\"continue-pill\" data-action=\"episode\" data-url=\"{}\">\
+            "<button type=\"button\" class=\"continue-pill\" data-action=\"episode\" data-url=\"{}\">\
                 <span class=\"continue-play\">{}</span>\
                 <span class=\"continue-copy\"><strong>متابعة المشاهدة</strong><small>{}</small></span>\
                 {time_label}{bar}\
@@ -476,10 +502,19 @@ fn card(item: &Value) -> String {
     };
     let thumbnail = ["thumbnail", "poster", "artwork", "imgObjUrl", "imgMediumThumbObjUrl"]
         .iter()
-        .map(|k| s(item, k))
+        .map(|k| safe_url(&s(item, k)))
         .find(|v| !v.is_empty())
         .unwrap_or_default();
-    let title = s(item, "title");
+    let raw_title = s(item, "title");
+    let series_title = s(item, "seriesTitle");
+    let title = if !series_title.is_empty()
+        && s(item, "type") != "series"
+        && !raw_title.contains(&series_title)
+    {
+        format!("{series_title} · {raw_title}")
+    } else {
+        raw_title
+    };
     let has_both = item["has_both_editions"].as_bool().unwrap_or(false)
         || item["editions"].as_array().is_some_and(|eds| eds.len() > 1);
     let is_dubbed = catalogue::edition(item) == "dubbed";
@@ -536,10 +571,14 @@ fn card(item: &Value) -> String {
         .unwrap_or_default();
 
     let item_url = s(item, "url");
-    let href = if kind == "movie" || kind == "episode" {
-        format!("?watch={}", js_sys::encode_uri_component(&item_url))
+    let safe_href = if safe_media_ref(&item_url) {
+        if kind == "movie" || kind == "episode" {
+            format!("?watch={}", js_sys::encode_uri_component(&item_url))
+        } else {
+            format!("?series={}", js_sys::encode_uri_component(&item_url))
+        }
     } else {
-        format!("?series={}", js_sys::encode_uri_component(&item_url))
+        "#".into()
     };
 
     format!(
@@ -554,7 +593,7 @@ fn card(item: &Value) -> String {
             <span class=\"series-tile-meta\">{year_str}</span>\
           </span>\
         </a>",
-        esc(&href),
+        esc(&safe_href),
         esc(&item_url),
         esc(&thumbnail),
         esc(&title),
@@ -694,14 +733,15 @@ fn sync_catalog_filter_bar(_raw_items: &[Value]) {
     }
     if let Ok(pills) = document().query_selector_all("[data-filter-edition]") {
         for i in 0..pills.length() {
-            if let Some(pill) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+            if let Some(pill_el) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
                 let active =
-                    pill.get_attribute("data-filter-edition").as_deref() == Some(&filter.edition);
-                let _ = pill.class_list().toggle_with_force("active", active);
-                let _ = pill.set_attribute("aria-pressed", &active.to_string());
+                    pill_el.get_attribute("data-filter-edition").as_deref() == Some(&filter.edition);
+                let _ = pill_el.class_list().toggle_with_force("active", active);
+                let _ = pill_el.set_attribute("aria-pressed", &active.to_string());
             }
         }
     }
+    pill::sync_now();
 }
 
 fn render_listing(search: bool) {
@@ -875,6 +915,16 @@ fn render_listing(search: bool) {
         return;
     }
     if !search {
+        let has_active_filter = STATE.with(|s| {
+            let f = &s.borrow().filter;
+            f.edition != "all" || f.genre != "all"
+        });
+        if pending == 0 && items.is_empty() && !failed && has_active_filter {
+            html(
+                grid,
+                "<div class=\"empty-note\"><p>لا توجد أعمال مطابقة للتصفية الحالية في الصفحات المحمّلة.</p><button type=\"button\" class=\"load-more-btn\" data-action=\"reset-filters\">عرض الكل</button></div>",
+            );
+        }
         text("seriesCountSub", "");
         let in_catalog = view == "series" || view == "movies";
         let is_offline = in_catalog && raw_items.is_empty() && pending == 0 && failed;
@@ -894,6 +944,7 @@ fn render_listing(search: bool) {
             );
         }
     }
+    pill::sync_now();
 }
 
 fn load_listing(search: bool, reset: bool) {
@@ -995,15 +1046,17 @@ fn load_listing(search: bool, reset: bool) {
                     "series"
                 };
                 match result {
-                    Ok(data) if data[key].is_array() && data["error"].is_null() => {
+                    Ok(data) if data["error"].is_null() => {
+                        let Some(rows) = data[key].as_array() else {
+                            provider.failed = true;
+                            return true;
+                        };
                         let seen = provider
                             .items
                             .iter()
                             .map(|v| s(v, "url"))
                             .collect::<HashSet<_>>();
-                        let added = data[key]
-                            .as_array()
-                            .unwrap()
+                        let added = rows
                             .iter()
                             .filter(|v| !s(v, "url").is_empty() && !seen.contains(&s(v, "url")))
                             .map(|v| {
@@ -1126,6 +1179,7 @@ pub fn set_view(view: &str) {
     if let Some(canvas) = try_el("contentCanvas") {
         canvas.set_scroll_top(0);
     }
+    pill::sync_now();
 }
 
 pub fn current_view() -> String {
@@ -1188,11 +1242,12 @@ fn render_library() {
                 if let Some(button) = buttons.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
                     let active = button.get_attribute("data-library").as_deref() == Some(&mode);
                     let _ = button.class_list().toggle_with_force("active", active);
-                    let _ = button.set_attribute("aria-pressed", &active.to_string());
+                    let _ = button.set_attribute("aria-selected", &active.to_string());
                 }
             }
         }
     }
+    pill::sync_now();
 }
 
 pub fn search_open() {
@@ -1227,6 +1282,7 @@ pub fn search_open() {
     } else {
         render_listing(true);
     }
+    pill::sync_now();
 }
 
 pub fn search_close() {
@@ -1251,6 +1307,7 @@ pub fn search_close() {
     } else {
         focus("openSearchBtn");
     }
+    pill::sync_now();
 }
 
 pub fn is_search_open() -> bool {
@@ -1318,18 +1375,38 @@ fn schedule_search(immediate: bool) {
 }
 
 pub fn open_series(url: String) {
+    if !safe_media_ref(&url) {
+        notify("مرجع العمل غير صالح");
+        return;
+    }
+    let controller = AbortController::new().ok();
     let token = STATE.with(|state| {
         let mut state = state.borrow_mut();
+        if let Some(prev) = state.sheet_abort.take() {
+            prev.abort();
+        }
+        state.sheet_abort = controller.clone();
         state.sheet_generation += 1;
         state.sheet_generation
     });
     open_sheet(
         "تفاصيل العمل",
-        "<div class=\"detail-loading\"><div class=\"spinner-ring\"></div><p>جاري تحميل الحلقات…</p></div>",
+        "<div class=\"detail-skeleton\" aria-busy=\"true\">\
+            <div class=\"skeleton-cell detail-skeleton-hero\"></div>\
+            <div class=\"skeleton-cell detail-skeleton-line\"></div>\
+            <div class=\"skeleton-cell detail-skeleton-line short\"></div>\
+            <div class=\"skeleton-cell detail-skeleton-row\"></div>\
+            <div class=\"skeleton-cell detail-skeleton-row\"></div>\
+        </div>",
     );
+    let signal = controller.as_ref().map(|c| c.signal());
     spawn_local(async move {
-        let response = api::call("/api/series/detail", &[("url", url.clone())], None).await;
-        if STATE.with(|state| state.borrow().sheet_generation) != token {
+        let response =
+            api::call_with_signal("/api/series/detail", &[("url", url.clone())], None, signal.as_ref())
+                .await;
+        if STATE.with(|state| state.borrow().sheet_generation) != token
+            || signal.as_ref().is_some_and(|s| s.aborted())
+        {
             return;
         }
         match response {
@@ -1355,10 +1432,11 @@ pub fn open_series(url: String) {
                 STATE.with(|state| state.borrow_mut().context = series.clone());
                 render_series_detail(&series);
             }
+            Err(ref msg) if msg == "cancelled" => {}
             _ => open_sheet(
                 "تعذّر تحميل التفاصيل",
                 &format!(
-                    "<p class=\"empty-note\">المصدر غير متاح على اتصالك الآن.</p><button class=\"load-more-btn\" data-action=\"series\" data-url=\"{}\">إعادة المحاولة</button>",
+                    "<div class=\"empty-note\"><p>المصدر غير متاح على اتصالك الآن.</p><button type=\"button\" class=\"load-more-btn\" data-action=\"series\" data-url=\"{}\">إعادة المحاولة</button></div>",
                     esc(&url)
                 ),
             ),
@@ -1396,9 +1474,10 @@ fn render_series_detail(series: &Value) {
     let tabs = seasons
         .iter()
         .map(|season| {
+            let active = season == &active_season;
             format!(
-                "<button class=\"season-tab{}\" data-action=\"season\" data-season=\"{}\">الموسم {}</button>",
-                if season == &active_season { " active" } else { "" },
+                "<button type=\"button\" class=\"season-tab{}\" role=\"tab\" aria-selected=\"{active}\" data-action=\"season\" data-season=\"{}\">الموسم {}</button>",
+                if active { " active" } else { "" },
                 esc(season),
                 esc(season)
             )
@@ -1431,27 +1510,30 @@ fn render_series_detail(series: &Value) {
     }
 
     let edition_switcher = format!(
-        "<div class=\"series-edition-tabs\">\
-            <button class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"original\" data-url=\"{}\" data-title=\"{}\">\
+        "<div class=\"series-edition-tabs pill-group\" data-pill-group=\"detail-edition\" role=\"group\" aria-label=\"النسخة\">\
+            <span class=\"pill-indicator\" aria-hidden=\"true\"></span>\
+            <button type=\"button\" class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"original\" data-url=\"{}\" data-title=\"{}\" aria-pressed=\"{}\">\
                 {} النسخة المترجمة\
             </button>\
-            <button class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"dubbed\" data-url=\"{}\" data-title=\"{}\">\
+            <button type=\"button\" class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"dubbed\" data-url=\"{}\" data-title=\"{}\" aria-pressed=\"{}\">\
                 {} النسخة المدبلجة\
             </button>\
         </div>",
         if !is_dubbed { " active" } else { "" },
         esc(&subbed_url),
         esc(&clean_title),
+        !is_dubbed,
         icons::SUBTITLES,
         if is_dubbed { " active" } else { "" },
         esc(&dubbed_url),
         esc(&clean_title),
+        is_dubbed,
         icons::DUBBED
     );
 
     let poster = ["poster", "thumbnail", "artwork"]
         .iter()
-        .map(|k| s(series, k))
+        .map(|k| safe_url(&s(series, k)))
         .find(|v| !v.is_empty())
         .unwrap_or_default();
     let story_toggle = if s(series, "story").chars().count() > 150 {
@@ -1501,12 +1583,12 @@ fn render_series_detail(series: &Value) {
                 let h = mins / 60;
                 let m = mins % 60;
                 if m == 0 {
-                    format!("<span class=\"series-source-tag\">{h} س</span>")
+                    format!("<span class=\"series-source-tag detail-meta-duration\">{h} س</span>")
                 } else {
-                    format!("<span class=\"series-source-tag\">{h} س {m} د</span>")
+                    format!("<span class=\"series-source-tag detail-meta-duration\">{h} س {m} د</span>")
                 }
             } else if mins > 0 {
-                format!("<span class=\"series-source-tag\">{mins} د</span>")
+                format!("<span class=\"series-source-tag detail-meta-duration\">{mins} د</span>")
             } else {
                 String::new()
             }
@@ -1584,9 +1666,9 @@ fn render_series_detail(series: &Value) {
         format!(
             "<div class=\"series-episode-heading\"><h5>الفيلم</h5><span>فيلم كامل</span></div>\
             <div class=\"sheet-episode-grid episode-card-list media-grid\">\
-                <button class=\"sheet-episode-btn\" data-action=\"episode\" data-url=\"{}\">\
-                    <span class=\"sheet-ep-num\">{}</span>\
-                    <div class=\"sheet-ep-text\"><strong>تشغيل الفيلم</strong><span>مشاهدة فورية</span></div>\
+                <button type=\"button\" class=\"episode-card sheet-episode-btn\" data-action=\"episode\" data-url=\"{}\">\
+                    <span class=\"episode-play\">{}</span>\
+                    <span class=\"episode-copy\"><strong>تشغيل الفيلم</strong><small>مشاهدة فورية</small></span>\
                 </button>\
             </div>",
             esc(&movie_url),
@@ -1598,7 +1680,7 @@ fn render_series_detail(series: &Value) {
     } else {
         format!(
             "<div class=\"series-episode-heading\"><h5>الحلقات</h5><span>{}</span></div>\
-            <div class=\"season-tabs\" id=\"sheetSeasonTabs\">{tabs}</div>\
+            <div class=\"season-tabs pill-group\" id=\"sheetSeasonTabs\" data-pill-group=\"sheet-season\" role=\"tablist\" aria-label=\"المواسم\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>{tabs}</div>\
             <label class=\"episode-search\">{}\
                 <input id=\"sheetEpisodeSearch\" type=\"search\" placeholder=\"ابحث عن حلقة\" aria-label=\"ابحث عن حلقة\">\
             </label>\
@@ -1621,9 +1703,9 @@ fn render_series_detail(series: &Value) {
                             {}{}{}{}\
                         </div>\
                         <h4>{}</h4>\
-                        {}\
                     </div>\
                 </div>\
+                {}\
                 {}\
                 {}\
                 <p class=\"series-detail-story\" id=\"seriesStory\">{}</p>\
@@ -1651,6 +1733,7 @@ fn render_series_detail(series: &Value) {
     if !is_movie {
         render_detail_episodes();
     }
+    pill::sync_now();
     if is_tv_mode() {
         if let Some(target) = try_el("sheetBody")
             .and_then(|b| {
@@ -1704,14 +1787,18 @@ fn proactive_resolve_counterpart(series: Value, target_edition: &'static str) {
     let cache_key = format!("{raw_url}:{target_edition}");
     if let Some(cached) = STATE.with(|st| st.borrow().edition_cache.get(&cache_key).cloned()) {
         if let Some(found_url) = cached {
-            if let Some(tab) = try_el("detailEditionSwitch") {
+            let selector = format!(".series-edition-tab[data-edition='{target_edition}']");
+            if let Ok(Some(tab)) = document().query_selector(&selector) {
                 let _ = tab.set_attribute("data-url", &found_url);
                 let _ = tab.class_list().add_1("ready");
             }
         }
         return;
     }
-    let token = STATE.with(|state| state.borrow().sheet_generation);
+    let (token, signal) = STATE.with(|state| {
+        let st = state.borrow();
+        (st.sheet_generation, st.sheet_abort.as_ref().map(|c| c.signal()))
+    });
     spawn_local(async move {
         let identity = catalogue::build_series_identity(&series, target_edition);
         let known = known_series();
@@ -1751,8 +1838,12 @@ fn proactive_resolve_counterpart(series: Value, target_edition: &'static str) {
         queries.truncate(2);
 
         for q in queries {
-            if let Ok(resp) = api::call("/api/search/title", &[("q", q)], None).await {
-                if STATE.with(|state| state.borrow().sheet_generation) != token {
+            if let Ok(resp) =
+                api::call_with_signal("/api/search/title", &[("q", q)], None, signal.as_ref()).await
+            {
+                if STATE.with(|state| state.borrow().sheet_generation) != token
+                    || signal.as_ref().is_some_and(|s| s.aborted())
+                {
                     return;
                 }
                 if let Some(arr) = resp["results"].as_array() {
@@ -1778,8 +1869,20 @@ fn proactive_resolve_counterpart(series: Value, target_edition: &'static str) {
 }
 
 fn switch_detail_edition(target_edition: String) {
+    let current_series = STATE.with(|state| state.borrow().context.clone());
+    let raw_url = s(&current_series, "url");
+    let cache_key = format!("{raw_url}:{target_edition}");
+    if let Some(Some(cached_url)) = STATE.with(|st| st.borrow().edition_cache.get(&cache_key).cloned()) {
+        open_series(cached_url);
+        return;
+    }
+    let controller = AbortController::new().ok();
     let token = STATE.with(|state| {
         let mut state = state.borrow_mut();
+        if let Some(prev) = state.sheet_abort.take() {
+            prev.abort();
+        }
+        state.sheet_abort = controller.clone();
         state.sheet_generation += 1;
         state.sheet_generation
     });
@@ -1798,8 +1901,8 @@ fn switch_detail_edition(target_edition: String) {
     if let Ok(Some(tab)) = document().query_selector(&selector) {
         let _ = tab.class_list().add_1("loading");
     }
+    let signal = controller.as_ref().map(|c| c.signal());
     spawn_local(async move {
-        let current_series = STATE.with(|state| state.borrow().context.clone());
         let identity = catalogue::build_series_identity(&current_series, &target_edition);
         let known = known_series();
         if let Some(found) =
@@ -1819,7 +1922,6 @@ fn switch_detail_edition(target_edition: String) {
         let mut queries = vec![clean.clone()];
         if target_edition == "dubbed" {
             queries.push(format!("{clean} مدبلج"));
-            queries.push(format!("مسلسل {clean} مدبلج"));
         } else {
             queries.push(format!("{clean} مترجم"));
         }
@@ -1833,12 +1935,19 @@ fn switch_detail_edition(target_edition: String) {
             }
         }
         queries.retain(|q| !q.trim().is_empty());
-        queries.truncate(4);
+        queries.truncate(3);
         let futures = queries
             .into_iter()
-            .map(|q| async move { api::call("/api/search", &[("q", q)], None).await });
+            .map(|q| {
+                let sig = signal.clone();
+                async move {
+                    api::call_with_signal("/api/search/title", &[("q", q)], None, sig.as_ref()).await
+                }
+            });
         let responses = futures_util::future::join_all(futures).await;
-        if STATE.with(|state| state.borrow().sheet_generation) != token {
+        if STATE.with(|state| state.borrow().sheet_generation) != token
+            || signal.as_ref().is_some_and(|s| s.aborted())
+        {
             return;
         }
         let mut all_rows = Vec::new();
@@ -1856,10 +1965,12 @@ fn switch_detail_edition(target_edition: String) {
                 s(&found, "url")
             };
             if !url.is_empty() {
+                STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key, Some(url.clone())));
                 open_series(url);
                 return;
             }
         }
+        STATE.with(|st| st.borrow_mut().edition_cache.insert(cache_key, None));
         if STATE.with(|state| state.borrow().sheet_generation) == token {
             if let Ok(Some(tab)) = document().query_selector(&selector) {
                 let _ = tab.class_list().remove_1("loading");
@@ -2006,6 +2117,15 @@ fn click(event: Event) {
         event.prevent_default();
     }
     match action.as_deref() {
+        Some("reset-filters") => {
+            STATE.with(|s| {
+                let f = &mut s.borrow_mut().filter;
+                f.edition = "all".into();
+                f.genre = "all".into();
+                f.sort = "desc".into();
+            });
+            load_listing(false, true);
+        }
         Some("clear-search-history") => {
             clear_recent_searches();
             render_search_discovery();
@@ -2122,7 +2242,13 @@ fn click(event: Event) {
                     if let Some(hist) = data["history"].as_array() {
                         let valid_hist: Vec<Value> = hist
                             .iter()
-                            .filter(|v| v.as_object().is_some_and(|o| o.get("url").and_then(|u| u.as_str()).is_some_and(|u| !u.is_empty())))
+                            .filter(|v| {
+                                v.as_object().is_some_and(|o| {
+                                    o.get("url")
+                                        .and_then(|u| u.as_str())
+                                        .is_some_and(safe_media_ref)
+                                })
+                            })
                             .take(60)
                             .cloned()
                             .collect();
@@ -2132,7 +2258,13 @@ fn click(event: Event) {
                     if let Some(favs) = data["favorites"].as_array() {
                         let valid_favs: Vec<Value> = favs
                             .iter()
-                            .filter(|v| v.as_object().is_some_and(|o| o.get("url").and_then(|u| u.as_str()).is_some_and(|u| !u.is_empty())))
+                            .filter(|v| {
+                                v.as_object().is_some_and(|o| {
+                                    o.get("url")
+                                        .and_then(|u| u.as_str())
+                                        .is_some_and(safe_media_ref)
+                                })
+                            })
                             .cloned()
                             .collect();
                         store("krmzi_favs", &serde_json::to_string(&valid_favs).unwrap_or_default());
@@ -2158,14 +2290,15 @@ fn click(event: Event) {
                             if let Some(node) =
                                 buttons.item(i).and_then(|n| n.dyn_into::<Element>().ok())
                             {
-                                let _ = node
-                                    .class_list()
-                                    .toggle_with_force("active", node == button);
+                                let is_active = node == button;
+                                let _ = node.class_list().toggle_with_force("active", is_active);
+                                let _ = node.set_attribute("aria-selected", &is_active.to_string());
                             }
                         }
                     }
                 }
                 render_detail_episodes();
+                pill::sync_now();
             }
         }
         _ => {}
@@ -2251,6 +2384,7 @@ fn apply_display() {
     }
     let view = current_view();
     show("catalogueTabs", tv || view == "series" || view == "movies");
+    pill::sync_now();
 }
 
 fn native_bool(method: &str) -> bool {
@@ -2448,6 +2582,7 @@ fn register_scroll_and_dock() {
 pub fn init() {
     if native_call("isNative", &[]).as_bool() != Some(true)
         && window().location().hostname().unwrap_or_default() != "appassets.androidplatform.net"
+        && Reflect::has(window().navigator().as_ref(), &"serviceWorker".into()).unwrap_or(false)
     {
         spawn_local(async move {
             let _ = wasm_bindgen_futures::JsFuture::from(
@@ -2456,6 +2591,20 @@ pub fn init() {
             .await;
         });
     }
+    // Hide broken poster images gracefully instead of showing browser broken-image glyphs.
+    let img_err_cb = Closure::<dyn FnMut(Event)>::new(|event: Event| {
+        if let Some(el) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) {
+            if el.tag_name().eq_ignore_ascii_case("IMG") {
+                let _ = el.class_list().add_1("img-broken");
+            }
+        }
+    });
+    let _ = document().add_event_listener_with_callback_and_bool(
+        "error",
+        img_err_cb.as_ref().unchecked_ref(),
+        true,
+    );
+    img_err_cb.forget();
     apply_display();
     text("installedVersionText", &format!("v{}", updater::APP_VERSION));
     on("tabSeries", "click", |_| set_view("series"));
@@ -2734,7 +2883,13 @@ pub fn init() {
                     if let Some(hist) = data["history"].as_array() {
                         let valid_hist: Vec<Value> = hist
                             .iter()
-                            .filter(|v| v.as_object().is_some_and(|o| o.get("url").and_then(|u| u.as_str()).is_some_and(|u| !u.is_empty())))
+                            .filter(|v| {
+                                v.as_object().is_some_and(|o| {
+                                    o.get("url")
+                                        .and_then(|u| u.as_str())
+                                        .is_some_and(safe_media_ref)
+                                })
+                            })
                             .take(60)
                             .cloned()
                             .collect();
@@ -2744,7 +2899,13 @@ pub fn init() {
                     if let Some(favs) = data["favorites"].as_array() {
                         let valid_favs: Vec<Value> = favs
                             .iter()
-                            .filter(|v| v.as_object().is_some_and(|o| o.get("url").and_then(|u| u.as_str()).is_some_and(|u| !u.is_empty())))
+                            .filter(|v| {
+                                v.as_object().is_some_and(|o| {
+                                    o.get("url")
+                                        .and_then(|u| u.as_str())
+                                        .is_some_and(safe_media_ref)
+                                })
+                            })
                             .cloned()
                             .collect();
                         store("krmzi_favs", &serde_json::to_string(&valid_favs).unwrap_or_default());
@@ -2807,6 +2968,10 @@ pub fn init() {
                 let val = input.value().trim().trim_end_matches('/').to_string();
                 if val.is_empty() {
                     text("serverStatusMsg", "يرجى إدخال رابط خادم أولاً");
+                    return;
+                }
+                if !val.starts_with("http://") && !val.starts_with("https://") {
+                    text("serverStatusMsg", "يجب أن يبدأ الرابط بـ https:// أو http://");
                     return;
                 }
                 text("serverStatusMsg", "جاري فحص الاتصال بالخادم...");
@@ -2933,9 +3098,15 @@ pub fn init() {
     load_categories();
     if let Ok(search) = window().location().search() {
         if let Ok(params) = web_sys::UrlSearchParams::new_with_str(&search) {
-            if let Some(watch_url) = params.get("watch").filter(|u| !u.is_empty()) {
+            if let Some(watch_url) = params
+                .get("watch")
+                .filter(|u| !u.is_empty() && safe_media_ref(u))
+            {
                 player::open_episode(watch_url, None);
-            } else if let Some(series_url) = params.get("series").filter(|u| !u.is_empty()) {
+            } else if let Some(series_url) = params
+                .get("series")
+                .filter(|u| !u.is_empty() && safe_media_ref(u))
+            {
                 open_series(series_url);
             }
         }

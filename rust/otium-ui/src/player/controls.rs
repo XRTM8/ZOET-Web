@@ -16,7 +16,6 @@ pub fn set_speed(rate: f64) {
     let rate = rate.clamp(0.5, 2.0);
     video().set_playback_rate(rate);
     STATE.with(|c| c.borrow_mut().settings.rate = rate);
-    text("activeSpeedLabel", &format_rate(rate));
     pill(&format!("السرعة: {}", format_rate(rate)));
 }
 
@@ -119,7 +118,7 @@ pub fn open_external_player() {
         (stream_url, full_title)
     });
 
-    let Some(url) = stream_url else {
+    let Some(url) = stream_url.filter(|u| !safe_url(u).is_empty()) else {
         pill("لا يوجد رابط بث مباشر متاح للتشغيل الخارجي");
         return;
     };
@@ -132,7 +131,11 @@ pub fn open_external_player() {
         &[JsValue::from_str(&url), JsValue::from_str(&title)],
     );
     if native.is_undefined() {
-        let _ = window().open_with_url_and_target(&url, "_blank");
+        let _ = window().open_with_url_and_target_and_features(
+            &url,
+            "_blank",
+            "noopener,noreferrer",
+        );
     }
     pill("تم فتح المشغل الخارجي");
 }
@@ -423,7 +426,7 @@ fn keyboard(event: Event) {
             let rate = (v.playback_rate() + if key == "]" { 0.25 } else { -0.25 }).clamp(0.5, 2.);
             v.set_playback_rate(rate);
             STATE.with(|c| c.borrow_mut().settings.rate = rate);
-            pill(&format!("{rate}×"));
+            pill(&format!("السرعة: {}", format_rate(rate)));
         }
         "?" | "/" => controls_help(),
         _ => {
@@ -476,18 +479,18 @@ pub fn remote_arrow(key: &str) {
                 return;
             }
             if key == "arrowleft" {
-                if curr_id == "centerRewind" {
-                    focus("centerPlay");
-                } else if curr_id == "centerPlay" {
-                    focus("centerForward");
-                }
-                return;
-            }
-            if key == "arrowright" {
                 if curr_id == "centerForward" {
                     focus("centerPlay");
                 } else if curr_id == "centerPlay" {
                     focus("centerRewind");
+                }
+                return;
+            }
+            if key == "arrowright" {
+                if curr_id == "centerRewind" {
+                    focus("centerPlay");
+                } else if curr_id == "centerPlay" {
+                    focus("centerForward");
                 }
                 return;
             }
@@ -507,30 +510,33 @@ pub fn remote_arrow(key: &str) {
             }
         }
         "openEpisodesSheetBtn"
-        | "openServersSheetBtn"
-        | "openQualitySheetBtn"
-        | "playerEditionBtn"
-        | "toggleSubtitlesBtn" => {
+        | "openSettingsSheetBtn"
+        | "toggleSubtitlesBtn"
+        | "bottomPlayBtn" => {
             if key == "arrowup" {
                 focus("centerPlay");
                 return;
             }
             let bottom_btns: Vec<&str> = [
-                "openServersSheetBtn",
-                "openQualitySheetBtn",
+                "bottomPlayBtn",
                 "openEpisodesSheetBtn",
-                "playerEditionBtn",
                 "toggleSubtitlesBtn",
+                "openSettingsSheetBtn",
             ]
             .into_iter()
-            .filter(|id| try_el(id).is_some_and(|e| !e.class_list().contains("hidden")))
+            .filter(|id| {
+                try_el(id).is_some_and(|e| {
+                    !e.class_list().contains("hidden")
+                        && e.closest(".is-movie .series-only-ctrl").ok().flatten().is_none()
+                })
+            })
             .collect();
             if let Some(pos) = bottom_btns.iter().position(|&id| id == curr_id) {
-                if key == "arrowleft" && pos + 1 < bottom_btns.len() {
+                if key == "arrowright" && pos + 1 < bottom_btns.len() {
                     focus(bottom_btns[pos + 1]);
                     return;
                 }
-                if key == "arrowright" && pos > 0 {
+                if key == "arrowleft" && pos > 0 {
                     focus(bottom_btns[pos - 1]);
                     return;
                 }
@@ -687,7 +693,9 @@ fn gestures() {
                 return;
             };
             if let Some(layer) = try_el("gesturesLayer") {
-                let _ = layer.release_pointer_capture(event.pointer_id());
+                if layer.has_pointer_capture(event.pointer_id()) {
+                    let _ = layer.release_pointer_capture(event.pointer_id());
+                }
             }
             let gesture = STATE.with(|c| {
                 let mut p = c.borrow_mut();
@@ -743,13 +751,38 @@ fn gestures() {
 pub fn bind_controls() {
     on("dismissPlayerBtn", "click", |_| close());
     on("centerPlay", "click", |_| toggle());
+    on("bottomPlayBtn", "click", |_| toggle());
     on("centerRewind", "click", |_| {
+        seek(-10.);
+        show_hud(true);
+    });
+    on("bottomRewindBtn", "click", |_| {
         seek(-10.);
         show_hud(true);
     });
     on("centerForward", "click", |_| {
         seek(10.);
         show_hud(true);
+    });
+    on("bottomForwardBtn", "click", |_| {
+        seek(10.);
+        show_hud(true);
+    });
+    on("volumeSlider", "input", |_| {
+        if let Some(slider) =
+            try_el("volumeSlider").and_then(|e| e.dyn_into::<HtmlInputElement>().ok())
+        {
+            let vol = slider.value().parse::<f64>().unwrap_or(1.0).clamp(0.0, 1.0);
+            let v = video();
+            v.set_volume(vol);
+            v.set_muted(vol <= 0.001);
+            STATE.with(|c| {
+                let mut p = c.borrow_mut();
+                p.settings.volume = vol;
+                p.settings.muted = vol <= 0.001;
+            });
+            sync_tool_states();
+        }
     });
     on("skipIntroBtn", "click", |_| {
         let v = video();
@@ -758,33 +791,13 @@ pub fn bind_controls() {
             progress();
         }
     });
-    on("openQualitySheetBtn", "click", |_| sheets::open_quality());
-    on("openSpeedSheetBtn", "click", |_| sheets::open_tools_sheet());
+    on("openSettingsSheetBtn", "click", |_| sheets::open_settings_sheet("quality"));
     on("openEpisodesSheetBtn", "click", |_| sheets::all_episodes());
-    on("playerEditionBtn", "click", |_| {
-        let current_ed = STATE.with(|c| {
-            c.borrow()
-                .episode
-                .as_ref()
-                .map(catalogue::edition)
-                .unwrap_or("original")
-        });
-        let target_ed = if current_ed == "dubbed" {
-            "original"
-        } else {
-            "dubbed"
-        };
-        let direct_url = try_el("playerEditionBtn")
-            .and_then(|e| e.get_attribute("data-url"))
-            .filter(|s| !s.is_empty());
-        sheets::switch_edition(target_ed.to_string(), direct_url);
-    });
     on("toggleSubtitlesBtn", "click", |_| toggle_subtitles());
-    on("toggleTheaterBtn", "click", |_| toggle_theater());
+    on("toggleMuteBtn", "click", |_| toggle_mute());
     on("toggleFullscreenBtn", "click", |_| fullscreen());
     on("togglePipBtn", "click", |_| pip());
-    on("toggleAspectRatioBtn", "click", |_| fit());
-    on("playerMoreToolsBtn", "click", |_| sheets::open_tools_sheet());
+    on("lockTouchBtn", "click", |_| set_touch_locked(true));
     on("unlockTouchBtn", "click", |_| set_touch_locked(false));
     listen(document().as_ref(), "fullscreenchange", |_| sync_tool_states());
     on("playerFavBtn", "click", |_| {
@@ -829,13 +842,17 @@ pub fn bind_controls() {
         }
     });
     on("timelineBar", "pointerleave", |_| show("timelineHoverWrap", false));
-    on("timelineBar", "pointerup", |event| {
-        if let Ok(event) = event.dyn_into::<PointerEvent>() {
-            if let Some(bar) = try_el("timelineBar") {
-                let _ = bar.release_pointer_capture(event.pointer_id());
+    for ev in ["pointerup", "pointercancel"] {
+        on("timelineBar", ev, |event| {
+            if let Ok(event) = event.dyn_into::<PointerEvent>() {
+                if let Some(bar) = try_el("timelineBar") {
+                    if bar.has_pointer_capture(event.pointer_id()) {
+                        let _ = bar.release_pointer_capture(event.pointer_id());
+                    }
+                }
             }
-        }
-    });
+        });
+    }
     on("playerCanvas", "dragover", |event| {
         if let Ok(event) = event.dyn_into::<DragEvent>() {
             event.prevent_default();

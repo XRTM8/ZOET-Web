@@ -23,7 +23,7 @@ pub const FILTERS: [(&str, &str, &str); 4] = [
 pub const SUB_COLORS: [(&str, &str, &str); 5] = [
     ("yellow", "أصفر كلاسيكي", "#ffd700"),
     ("white", "أبيض ناصع", "#ffffff"),
-    ("cyan", "سماوي نيون", "#00f0ff"),
+    ("cyan", "سماوي هادئ", "#38bdf8"),
     ("green", "أخضر فاتح", "#39ff14"),
     ("amber", "كهرماني دافئ", "#ffbf00"),
 ];
@@ -281,8 +281,15 @@ pub fn sheet_closed() {
 
 fn release_media() {
     hls::stop_hls();
-    subtitles::revoke_all_blob_urls();
     let v = video();
+    if let Ok(tracks) = v.query_selector_all("track") {
+        for i in 0..tracks.length() {
+            if let Some(n) = tracks.item(i) {
+                let _ = v.remove_child(&n);
+            }
+        }
+    }
+    subtitles::revoke_all_blob_urls();
     let _ = v.pause();
     let _ = v.remove_attribute("src");
     let _ = v.remove_attribute("poster");
@@ -335,13 +342,14 @@ pub fn art(item: &Value) -> String {
 }
 
 pub fn backdrop(url: &str) {
+    let clean = safe_url(url);
     style(
         "playerBackdrop",
         "background-image",
-        &if url.is_empty() {
+        &if clean.is_empty() {
             "none".into()
         } else {
-            format!("url({})", serde_json::to_string(url).unwrap_or_default())
+            format!("url({})", serde_json::to_string(&clean).unwrap_or_default())
         },
     );
 }
@@ -356,43 +364,25 @@ pub fn title_ui(episode: &Value) {
     } else {
         catalogue::clean_title(&ep_title)
     };
-    let ed = catalogue::edition(episode);
-    let ed_label = if ed == "dubbed" { "مدبلج" } else { "مترجم" };
-    let ed_tag = if ed == "dubbed" {
-        " · مدبلج"
-    } else {
-        " · مترجم"
-    };
-
     let sub_title = if is_movie {
-        ed_label.to_owned()
+        String::new()
     } else {
         let season_str = catalogue::season(episode);
         let ep_num_str = catalogue::episode_number(episode);
-        let ep_flag = s(episode, "episodeFlag");
         let season_val = season_str.parse::<usize>().unwrap_or(1);
         if !ep_num_str.is_empty() {
-            let ep_label = catalogue::episode_flag_label(&ep_num_str, &ep_flag);
-            if season_val > 1 {
-                format!("الموسم {} · {}{}", season_val, ep_label, ed_tag)
-            } else {
-                format!("{}{}", ep_label, ed_tag)
-            }
+            format!("S{season_val} · E{ep_num_str}")
         } else {
             let clean_ep = catalogue::clean_title(&ep_title);
             if clean_ep != main_title && !clean_ep.is_empty() {
-                let stripped = clean_ep
+                clean_ep
                     .strip_prefix(&main_title)
                     .map(|s| s.trim_start_matches([' ', '-', '·', ':']))
                     .unwrap_or(&clean_ep)
-                    .trim();
-                if !stripped.is_empty() {
-                    format!("{}{}", stripped, ed_tag)
-                } else {
-                    ed_label.to_owned()
-                }
+                    .trim()
+                    .to_owned()
             } else {
-                ed_label.to_owned()
+                String::new()
             }
         }
     };
@@ -405,7 +395,7 @@ pub fn title_ui(episode: &Value) {
         text("hudSeriesTitle", &sub_title);
         show("hudSeriesTitle", true);
     }
-    let full_meta = format!("{} - {}", main_title, sub_title);
+    let full_meta = format!("{main_title} - {sub_title}");
     bridge_metadata(
         if sub_title.is_empty() {
             &main_title
@@ -431,26 +421,6 @@ pub fn title_ui(episode: &Value) {
                 "false"
             },
         );
-    }
-    let is_dubbed = catalogue::edition(episode) == "dubbed";
-    if is_dubbed {
-        html("playerEditionIcon", icons::SUBTITLES);
-        text("playerEditionLabel", "المترجم");
-        if let Some(btn) = try_el("playerEditionBtn") {
-            let _ = btn.set_attribute("data-edition", "original");
-            let _ = btn.set_attribute("title", "التبديل إلى النسخة المترجمة");
-            let _ = btn.remove_attribute("data-url");
-            let _ = btn.class_list().remove_1("ready");
-        }
-    } else {
-        html("playerEditionIcon", icons::DUBBED);
-        text("playerEditionLabel", "المدبلج");
-        if let Some(btn) = try_el("playerEditionBtn") {
-            let _ = btn.set_attribute("data-edition", "dubbed");
-            let _ = btn.set_attribute("title", "التبديل إلى النسخة المدبلجة");
-            let _ = btn.remove_attribute("data-url");
-            let _ = btn.class_list().remove_1("ready");
-        }
     }
 }
 
@@ -552,8 +522,6 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
     let series_title = s(&context, "seriesTitle");
     text("hudEpTitle", &ep_title);
     text("hudSeriesTitle", &series_title);
-    text("activeQualityLabel", "الجودة");
-    text("activeSpeedLabel", &format_rate(resume.rate));
     bridge_metadata(&ep_title, &series_title);
     loading(if initial_is_movie { "جاري تجهيز الفيلم…" } else { "جاري تجهيز الحلقة…" });
     show_hud(false);
@@ -599,8 +567,16 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
                 backdrop(&art(&episode));
                 if let Some(video_id) = url.strip_prefix("cinemana:") {
                     let vid = video_id.to_owned();
+                    let thumb_signal = controller.as_ref().map(|c| c.signal());
                     spawn_local(async move {
-                        if let Ok(data) = api::call("/api/thumbnails", &[("id", vid)], None).await {
+                        if let Ok(data) = api::call_with_signal(
+                            "/api/thumbnails",
+                            &[("id", vid)],
+                            None,
+                            thumb_signal.as_ref(),
+                        )
+                        .await
+                        {
                             if STATE.with(|c| c.borrow().session == session) {
                                 if let Some(sheets) = data["sheets"].as_array() {
                                     STATE.with(|c| c.borrow_mut().thumb_sheets = sheets.clone());
@@ -853,6 +829,50 @@ pub fn schedule_failure(session: u64, attempt: u64) {
     .forget();
 }
 
+/// Immediately refreshes signed playback links on HTTP 401/403/410 instead of
+/// burning through sibling expired URLs.
+pub fn refresh_expired_link(session: u64, attempt: u64) -> bool {
+    let refresh = STATE.with(|c| {
+        let mut p = c.borrow_mut();
+        if p.session != session || p.attempt != attempt || p.refreshed {
+            return None;
+        }
+        p.refreshed = true;
+        p.queue.clear();
+        p.attempt += 1;
+        Some((p.episode.clone()?, p.settings.clone(), p.session, p.attempt))
+    });
+    let Some((episode, mut settings, new_session, new_attempt)) = refresh else {
+        return false;
+    };
+    hls::stop_hls();
+    settings.time = settings.time.max(video().current_time());
+    loading("انتهت صلاحية رابط البث، جاري التجديد…");
+    spawn_local(async move {
+        let result = api::call(
+            "/api/episode/detail",
+            &[("url", s(&episode, "url")), ("fresh", "1".into())],
+            None,
+        )
+        .await;
+        if !current(new_session, new_attempt) {
+            return;
+        }
+        if let Ok(mut replacement) = result {
+            if !rows(&replacement, "directStreams").is_empty() {
+                if s(&replacement, "artwork").is_empty() {
+                    replacement["artwork"] = episode["artwork"].clone();
+                }
+                STATE.with(|c| c.borrow_mut().episode = Some(replacement));
+                play_direct(None, settings, false);
+                return;
+            }
+        }
+        error("تعذر تجديد رابط المشاهدة. تحقق من اتصالك وأعد المحاولة.");
+    });
+    true
+}
+
 pub fn failed() {
     if STATE.with(|c| c.borrow().queue.is_empty()) {
         return;
@@ -1054,10 +1074,6 @@ pub fn progress() {
     let remaining = (duration - time).max(0.);
     text("hudTimeElapsed", &format_time(time));
     text("hudTimeRemaining", &format!("-{}", format_time(remaining)));
-    text(
-        "hudTime",
-        &format!("{} / {}", format_time(time), format_time(duration)),
-    );
     if let Some(bar) = try_el("timelineBar") {
         let _ = bar.set_attribute("aria-valuenow", &format!("{percent:.0}"));
         let _ = bar.set_attribute(
@@ -1156,12 +1172,23 @@ pub fn update_hover_preview(ratio: f64, duration: f64) {
         None
     });
     if let Some((url, x, y)) = sheet_hit {
-        style("timelineHoverPreview", "background-image", &format!("url(\"{}\")", url.replace('"', "")));
-        style("timelineHoverPreview", "background-position", &format!("-{x}px -{y}px"));
-        show("timelineHoverPreview", true);
-    } else {
-        show("timelineHoverPreview", false);
+        let clean = safe_url(&url);
+        if !clean.is_empty() {
+            style(
+                "timelineHoverPreview",
+                "background-image",
+                &format!("url({})", serde_json::to_string(&clean).unwrap_or_default()),
+            );
+            style(
+                "timelineHoverPreview",
+                "background-position",
+                &format!("-{x}px -{y}px"),
+            );
+            show("timelineHoverPreview", true);
+            return;
+        }
     }
+    show("timelineHoverPreview", false);
 }
 
 fn sync_video_quality() {
@@ -1329,10 +1356,11 @@ pub fn sync_tool_states() {
     if let Some(btn) = try_el("toggleSubtitlesBtn") {
         let _ = btn.set_attribute("aria-pressed", if sub_showing { "true" } else { "false" });
     }
-    let wide = try_el("mobilePlayer").is_some_and(|e| e.class_list().contains("wide-mode"));
-    class("toggleTheaterBtn", "active", wide);
-    let fit = storage("otium_fit_mode").unwrap_or_else(|| "contain".into());
-    class("toggleAspectRatioBtn", "active", fit != "contain");
+    let pip_supported = Reflect::get(document().as_ref(), &"pictureInPictureEnabled".into())
+        .ok()
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    show("togglePipBtn", pip_supported);
     let fs = document().fullscreen_element().is_some();
     class("toggleFullscreenBtn", "active", fs);
     html(
@@ -1341,6 +1369,25 @@ pub fn sync_tool_states() {
             icons::FULLSCREEN_EXIT
         } else {
             icons::FULLSCREEN_ENTER
+        },
+    );
+    let v = video();
+    let muted = v.muted() || v.volume() <= 0.001;
+    class("toggleMuteBtn", "active", muted);
+    if let Some(btn) = try_el("toggleMuteBtn") {
+        let _ = btn.set_attribute("aria-pressed", if muted { "true" } else { "false" });
+    }
+    if let Some(slider) =
+        try_el("volumeSlider").and_then(|e| e.dyn_into::<web_sys::HtmlInputElement>().ok())
+    {
+        slider.set_value(&format!("{:.2}", if muted { 0.0 } else { v.volume() }));
+    }
+    html(
+        "toggleMuteBtn",
+        if muted {
+            r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>"#
+        } else {
+            r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>"#
         },
     );
 }
@@ -1399,10 +1446,10 @@ fn tick() {
         let now = now();
         let next = p.next_deadline.is_some_and(|deadline| now >= deadline);
         if let Some(deadline) = p.next_deadline {
-            text(
-                "autoNextTimer",
-                &format!("{}", ((deadline - now) / 1000.).ceil().max(0.)),
-            );
+            let rem_ms = (deadline - now).max(0.);
+            text("autoNextTimer", &format!("{}", (rem_ms / 1000.).ceil().max(0.)));
+            let pct = (rem_ms / 5000. * 100.).clamp(0., 100.);
+            style("autoNextProgressFill", "width", &format!("{pct:.1}%"));
         }
         if next {
             p.next_deadline = None;
@@ -1511,6 +1558,7 @@ pub fn toggle_mute() {
     let muted = !v.muted();
     v.set_muted(muted);
     STATE.with(|c| c.borrow_mut().settings.muted = muted);
+    sync_tool_states();
     pill(if muted { "تم كتم الصوت" } else { "تم تشغيل الصوت" });
 }
 
@@ -1584,13 +1632,36 @@ fn bind_video_events() {
     });
     on("nativePlayer", "play", |_| {
         html("centerPlay", icons::PAUSE);
+        html("bottomPlayBtn", icons::PAUSE);
         bridge("setVideoPlaying", true.into());
     });
     on("nativePlayer", "pause", |_| {
         html("centerPlay", icons::PLAY);
+        html("bottomPlayBtn", icons::PLAY);
         bridge("setVideoPlaying", false.into());
     });
-    on("nativePlayer", "timeupdate", |_| progress());
+    on("nativePlayer", "timeupdate", |_| {
+        if is_open() {
+            let v = video();
+            if !v.paused()
+                && v.ready_state() >= 3
+                && try_el("mobilePlayer").is_some_and(|e| e.class_list().contains("player-loading") && !e.class_list().contains("player-error"))
+            {
+                show("playerSpinner", false);
+                class("mobilePlayer", "player-loading", false);
+                class("mobilePlayer", "video-playing", true);
+            }
+            progress();
+        }
+    });
+    on("nativePlayer", "seeked", |_| {
+        if is_open() && !video().paused() && video().ready_state() >= 3 {
+            show("playerSpinner", false);
+            class("mobilePlayer", "player-loading", false);
+            class("mobilePlayer", "video-playing", true);
+        }
+    });
+    on("nativePlayer", "volumechange", |_| sync_tool_states());
     on("nativePlayer", "progress", |_| progress());
     on("nativePlayer", "ended", |_| ended());
     on("nativePlayer", "error", |_| {

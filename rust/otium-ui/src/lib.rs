@@ -4,6 +4,7 @@ mod catalogue;
 mod dom;
 mod gamepad;
 mod icons;
+mod pill;
 mod player;
 mod search;
 mod state;
@@ -26,6 +27,7 @@ pub fn start() {
     }));
     updater::init_progress_hook();
     app::init();
+    pill::init();
     player::init();
     gamepad::init();
 }

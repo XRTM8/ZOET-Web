@@ -2,31 +2,38 @@
 
 const KRMZI_ORIGIN = 'https://krmzi.org';
 const USER_AGENT = 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
+const RANGE_HEADER_RE = /^bytes=\d*-\d*$/;
+const EMBED_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 
-const CORS_HEADERS = {
+const BASE_SECURITY_HEADERS = {
   'Access-Control-Allow-Origin': 'https://xrtm8.github.io',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Range',
   'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type',
   'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
 };
 
 function jsonResponse(data, status = 200, maxAge = 0) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...BASE_SECURITY_HEADERS,
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': maxAge ? `public, max-age=${maxAge}` : 'no-store',
+      'Cache-Control': maxAge ? `public, max-age=${maxAge}, stale-while-revalidate=${Math.min(maxAge * 2, 600)}` : 'no-store',
     },
   });
 }
 
 const krmziHost = host => /^(?:www\.)?krmzi\.(?:org|net|tv)$/.test(host);
 const okHost = host => host === 'ok.ru' || host === 'www.ok.ru';
-const mediaHost = host => /(?:^|\.)(?:okcdn\.ru|vkuser\.net)$/.test(host);
+const mediaHost = host => /^(?:[a-z0-9-]+\.)*(?:okcdn\.ru|vkuser\.net)$/.test(host);
 
 function allowedUrl(raw, checkHost) {
+  if (!raw || typeof raw !== 'string') return null;
   try {
     const url = new URL(raw);
     return url.protocol === 'https:' && !url.username && !url.password && !url.port && checkHost(url.hostname) ? url : null;
@@ -35,19 +42,25 @@ function allowedUrl(raw, checkHost) {
   }
 }
 
-async function fetchAllowed(url, checkHost, headers = {}, signal = AbortSignal.timeout(9000)) {
+async function fetchAllowed(url, checkHost, headers = {}, timeoutMs = 9000) {
+  if (!url) throw new Error('Unsupported upstream URL');
+  const signal = AbortSignal.timeout(timeoutMs);
   for (let attempt = 0; url && attempt < 5; attempt++) {
     const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT, ...headers }, signal, redirect: 'manual' });
     if (response.status < 300 || response.status >= 400) return response;
     await response.body?.cancel();
     const location = response.headers.get('location');
-    url = location && allowedUrl(new URL(location, url), checkHost);
+    if (!location) throw new Error('Redirect missing location');
+    url = allowedUrl(new URL(location, url).href, checkHost);
+    if (!url) throw new Error('Unsupported upstream redirect');
   }
-  throw new Error('Unsupported upstream redirect');
+  throw new Error('Too many upstream redirects');
 }
 
 async function krmziHtml(raw) {
-  const response = await fetchAllowed(allowedUrl(raw, krmziHost), krmziHost);
+  const target = allowedUrl(raw instanceof URL ? raw.href : raw, krmziHost);
+  if (!target) throw new Error('Unsupported Krmzi URL');
+  const response = await fetchAllowed(target, krmziHost);
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error('Krmzi upstream unavailable');
@@ -56,12 +69,13 @@ async function krmziHtml(raw) {
 }
 
 function proxyPlaylist(body, base, origin) {
+  if (body.length > MAX_PLAYLIST_BYTES) throw new Error('Playlist too large');
   const proxied = value => {
-    const url = allowedUrl(new URL(value, base), mediaHost);
+    const url = allowedUrl(new URL(value, base).href, mediaHost);
     if (!url) throw new Error('Unsupported playlist URL');
     return `${origin}/api/media?url=${encodeURIComponent(url.href)}`;
   };
-  return body.split('\n').map(line => {
+  return body.split(/\r?\n/).map(line => {
     const trimmed = line.trim();
     return trimmed && !trimmed.startsWith('#')
       ? proxied(trimmed)
@@ -79,8 +93,14 @@ function decodeHtml(text) {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    .replace(/&#(\d+);/g, (_, num) => {
+      const code = parseInt(num, 10);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const code = parseInt(hex, 16);
+      return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    });
 }
 
 function stripTags(text) {
@@ -95,25 +115,25 @@ function cleanTitle(text) {
 function extractRealUrl(raw) {
   if (!raw) return '';
   raw = decodeHtml(raw);
-  if (raw.includes('krmzi.org') || raw.includes('krmzi.net') || raw.includes('krmzi.tv')) {
-    if (!raw.includes('sayyarh.com') && !raw.includes('?url=') && !raw.includes('&url=')) {
-      return raw;
-    }
+  const direct = allowedUrl(raw, krmziHost);
+  if (direct && !raw.includes('sayyarh.com') && !direct.searchParams.has('url')) {
+    return direct.href;
   }
   try {
     const u = new URL(raw);
     for (const param of ['url', 'link', 'target']) {
       const val = u.searchParams.get(param);
-      if (val) {
-        if (val.startsWith('http')) return val;
-        try {
-          const decoded = atob(val);
-          if (decoded.includes('krmzi.')) return decoded;
-        } catch (_) {}
-      }
+      if (!val) continue;
+      const directParam = allowedUrl(val, krmziHost);
+      if (directParam) return directParam.href;
+      try {
+        const decoded = atob(val);
+        const decodedUrl = allowedUrl(decoded, krmziHost);
+        if (decodedUrl) return decodedUrl.href;
+      } catch (_) {}
     }
   } catch (_) {}
-  return raw;
+  return '';
 }
 
 function parseCards(html, kind) {
@@ -128,7 +148,7 @@ function parseCards(html, kind) {
 
     for (const m of linkMatches) {
       const realUrl = extractRealUrl(m[1]);
-      if (realUrl.includes('krmzi.')) {
+      if (realUrl) {
         if (kind === 'series' && !realUrl.includes('/series/')) continue;
         if (kind === 'search' && !realUrl.includes('/series/') && !realUrl.includes('/episode/')) continue;
         targetLink = realUrl;
@@ -141,7 +161,8 @@ function parseCards(html, kind) {
     seen.add(targetLink);
 
     const thumbMatch = block.match(/url\(['"]?(https:\/\/krmzi\.org\/wp-content\/uploads\/[^)'"\s]+)['"]?\)/);
-    const thumbnail = thumbMatch ? decodeHtml(thumbMatch[1]) : '';
+    const thumbUrl = thumbMatch ? allowedUrl(decodeHtml(thumbMatch[1]), krmziHost) : null;
+    const thumbnail = thumbUrl ? thumbUrl.href : '';
 
     const numMatch = block.match(/<div\s+class=["']episodeNum["']>[\s\S]*?<span>(\d+)<\/span>/);
     const episodeNum = numMatch ? numMatch[1] : '';
@@ -179,7 +200,8 @@ function parseSeriesDetail(html, url) {
 
   const posterMatch = html.match(/url\(['"]?(https:\/\/krmzi\.org\/wp-content\/uploads\/[^)'"\s]+)['"]?\)/) ||
                       html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/);
-  const poster = posterMatch ? decodeHtml(posterMatch[1]) : '';
+  const posterUrl = posterMatch ? allowedUrl(decodeHtml(posterMatch[1]), krmziHost) : null;
+  const poster = posterUrl ? posterUrl.href : '';
 
   const isDubbed = html.includes('مدبلج') || url.includes('dubbed') || title.includes('مدبلج');
   const edition = isDubbed ? 'dubbed' : 'original';
@@ -190,7 +212,7 @@ function parseSeriesDetail(html, url) {
 
   for (const m of anchorMatches) {
     const link = extractRealUrl(m[1]);
-    if (!link.includes('/episode/') || !link.includes('krmzi.') || seen.has(link)) continue;
+    if (!link || !link.includes('/episode/') || seen.has(link)) continue;
     seen.add(link);
 
     const epTitle = stripTags(m[2]);
@@ -232,24 +254,30 @@ function parseSeriesDetail(html, url) {
 }
 
 function embedUrl(name, id) {
+  if (typeof id !== 'string') return '';
+  const trimmedId = id.trim();
   const lower = (name || '').toLowerCase();
   if (lower === 'ok' || lower === 'ok.ru' || (lower.includes('ok') && !lower.includes('box'))) {
-    const clean = id.replace(/^https?:\/\/ok\.ru\/videoembed\//, '').replace(/\/+$/, '');
-    return `https://ok.ru/videoembed/${clean}`;
+    const clean = trimmedId.replace(/^https?:\/\/ok\.ru\/videoembed\//, '').replace(/\/+$/, '');
+    return /^\d+$/.test(clean) ? `https://ok.ru/videoembed/${clean}` : '';
   }
-  switch (lower) {
-    case 'arab hd': return `https://arabhd.onl/embed-${id}.html`;
-    case 'estream': return `https://arabveturk.com/embed-${id}.html`;
-    case 'red hd': return `https://iplayerhls.com/e/${id}`;
-    case 'box': return `https://youdboox.com/embed-${id}.html`;
-    case 'now': return `https://extreamnow.org/embed-${id}.html`;
-    case 'pro hd': return `https://embedo.co/e/${id}`;
-    case 'dailymotion': return `https://www.dailymotion.com/embed/video/${id}`;
-    case 'youtube': return `https://www.youtube.com/embed/${id}`;
-    default:
-      if (id.startsWith('http://') || id.startsWith('https://')) return id;
-      return '';
+  if (EMBED_ID_RE.test(trimmedId)) {
+    switch (lower) {
+      case 'arab hd': return `https://arabhd.onl/embed-${trimmedId}.html`;
+      case 'estream': return `https://arabveturk.com/embed-${trimmedId}.html`;
+      case 'red hd': return `https://iplayerhls.com/e/${trimmedId}`;
+      case 'box': return `https://youdboox.com/embed-${trimmedId}.html`;
+      case 'now': return `https://extreamnow.org/embed-${trimmedId}.html`;
+      case 'pro hd': return `https://embedo.co/e/${trimmedId}`;
+      case 'dailymotion': return `https://www.dailymotion.com/embed/video/${trimmedId}`;
+      case 'youtube': return `https://www.youtube.com/embed/${trimmedId}`;
+    }
   }
+  try {
+    const u = new URL(trimmedId);
+    if (u.protocol === 'https:' && !u.username && !u.password) return u.href;
+  } catch (_) {}
+  return '';
 }
 
 async function fetchOkStreams(id) {
@@ -261,7 +289,10 @@ async function fetchOkStreams(id) {
       Origin: 'https://ok.ru',
       Referer: 'https://ok.ru/',
     });
-    if (!resp.ok) return [];
+    if (!resp.ok) {
+      await resp.body?.cancel();
+      return [];
+    }
     const html = await resp.text();
     const dataOptionsMatch = html.match(/data-options="([^"]+)"/);
     if (!dataOptionsMatch) return [];
@@ -294,9 +325,10 @@ async function fetchOkStreams(id) {
     if (Array.isArray(metadata.videos)) {
       for (const [key, label] of qualityMap) {
         const item = metadata.videos.find(v => v.name === key);
-        if (item && item.url && !seen.has(item.url)) {
-          seen.add(item.url);
-          streams.push({ quality: label, url: item.url });
+        const safeVideoUrl = item && allowedUrl(item.url, mediaHost);
+        if (safeVideoUrl && !seen.has(safeVideoUrl.href)) {
+          seen.add(safeVideoUrl.href);
+          streams.push({ quality: label, url: safeVideoUrl.href });
         }
       }
     }
@@ -322,7 +354,8 @@ async function parseEpisodeDetail(html, url, selectedServer) {
   } catch (_) {}
 
   const seriesMatch = html.match(/<a[^>]+href=["'](https:\/\/krmzi\.org\/series\/[^"']+)["']/);
-  const seriesUrl = seriesMatch ? decodeHtml(seriesMatch[1]) : '';
+  const seriesUrlObj = seriesMatch ? allowedUrl(decodeHtml(seriesMatch[1]), krmziHost) : null;
+  const seriesUrl = seriesUrlObj ? seriesUrlObj.href : '';
 
   const seriesTitle = title.replace(/الحلقة[-\s]*\d+.*/, '').trim() || title;
 
@@ -331,11 +364,12 @@ async function parseEpisodeDetail(html, url, selectedServer) {
 
   const posterMatch = html.match(/url\(['"]?(https:\/\/krmzi\.org\/wp-content\/uploads\/[^)'"\s]+)['"]?\)/) ||
                       html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/);
-  const poster = posterMatch ? decodeHtml(posterMatch[1]) : '';
+  const posterUrl = posterMatch ? allowedUrl(decodeHtml(posterMatch[1]), krmziHost) : null;
+  const poster = posterUrl ? posterUrl.href : '';
 
   let rawServers = [];
   const qesenMatch = html.match(/href=["']https:\/\/qesen\.net\/krmzi\?post=([^"']+)["']/);
-  if (qesenMatch) {
+  if (qesenMatch && qesenMatch[1].length < 32768) {
     try {
       const qesenJson = JSON.parse(atob(qesenMatch[1]));
       if (Array.isArray(qesenJson.servers)) {
@@ -423,22 +457,31 @@ async function listing(path, page, query = '') {
 
 async function media(request, url) {
   const target = allowedUrl(url.searchParams.get('url'), mediaHost);
-  if (!target) return jsonResponse({ error: 'Unsupported media URL' }, 400);
+  if (!target) return jsonResponse({ error: 'Unsupported media URL', isSuccess: false }, 400);
 
   const referrer = /(?:^|\.)okcdn\.ru$/.test(target.hostname) ? 'https://ok.ru' : 'https://vk.com';
   const upstreamHeaders = { Origin: referrer, Referer: referrer + '/' };
   const range = request.headers.get('Range');
-  if (range) upstreamHeaders.Range = range;
+  if (range && RANGE_HEADER_RE.test(range)) upstreamHeaders.Range = range;
 
-  const response = await fetchAllowed(target, mediaHost, upstreamHeaders);
+  const response = await fetchAllowed(target, mediaHost, upstreamHeaders, 25000);
   const contentType = response.headers.get('Content-Type') || '';
   if (response.ok && (target.pathname.endsWith('.m3u8') || /mpegurl/i.test(contentType))) {
-    const body = proxyPlaylist(await response.text(), response.url || target, url.origin);
+    const contentLength = parseInt(response.headers.get('Content-Length') || '0', 10);
+    if (contentLength > MAX_PLAYLIST_BYTES) {
+      await response.body?.cancel();
+      return jsonResponse({ error: 'Playlist too large', isSuccess: false }, 502);
+    }
+    const body = proxyPlaylist(await response.text(), response.url || target.href, url.origin);
     return new Response(body, {
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' }
+      headers: {
+        ...BASE_SECURITY_HEADERS,
+        'Content-Type': 'application/vnd.apple.mpegurl',
+        'Cache-Control': 'no-store',
+      }
     });
   }
-  const headers = new Headers(CORS_HEADERS);
+  const headers = new Headers(BASE_SECURITY_HEADERS);
   for (const name of ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges']) {
     const value = response.headers.get(name);
     if (value) headers.set(name, value);
@@ -450,9 +493,9 @@ async function media(request, url) {
 export default {
   async fetch(request) {
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: BASE_SECURITY_HEADERS });
     }
-    if (request.method !== 'GET') return jsonResponse({ error: 'Method not allowed' }, 405);
+    if (request.method !== 'GET') return jsonResponse({ error: 'Method not allowed', isSuccess: false }, 405);
     const url = new URL(request.url);
     const path = url.pathname;
     const page = Math.max(1, Math.min(1000, parseInt(url.searchParams.get('page'), 10) || 1));
@@ -470,7 +513,7 @@ export default {
         }
         case '/api/search': {
           const query = (url.searchParams.get('q') || '').trim().slice(0, 120);
-          if (!query) return jsonResponse({ query, page, results: [], hasNext: false, nextPage: null });
+          if (!query) return jsonResponse({ query, page, results: [], hasNext: false, nextPage: null, isSuccess: true });
           return jsonResponse({ query, ...await listing(path, page, query) }, 200, 60);
         }
         case '/api/series/detail':
@@ -478,7 +521,7 @@ export default {
           const kind = path.split('/')[2];
           const target = allowedUrl(url.searchParams.get('url'), krmziHost);
           if (!target?.pathname.startsWith(`/${kind}/`)) {
-            return jsonResponse({ error: 'Unsupported Krmzi URL' }, 400);
+            return jsonResponse({ error: 'Unsupported Krmzi URL', isSuccess: false }, 400);
           }
           const html = await krmziHtml(target);
           const detail = kind === 'series'
@@ -489,10 +532,14 @@ export default {
         case '/api/media':
           return await media(request, url);
         default:
-          return jsonResponse({ error: 'Unknown route' }, 404);
+          return jsonResponse({ error: 'Unknown route', isSuccess: false }, 404);
       }
-    } catch {
-      return jsonResponse({ error: 'Upstream unavailable', isSuccess: false }, 502);
+    } catch (err) {
+      const timedOut = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      return jsonResponse(
+        { error: timedOut ? 'Upstream timed out' : 'Upstream unavailable', isSuccess: false },
+        timedOut ? 504 : 502
+      );
     }
   }
 };

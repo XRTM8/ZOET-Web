@@ -46,6 +46,7 @@ pub struct State {
     pub search_kind: String,
     pub filter: CatalogFilter,
     pub sheet_generation: u64,
+    pub sheet_abort: Option<AbortController>,
     pub sheet_origin: Option<HtmlElement>,
     pub search_timer: Option<Timeout>,
     pub history_saved: f64,
@@ -76,6 +77,7 @@ impl Default for State {
                 sort: "desc".into(),
             },
             sheet_generation: 0,
+            sheet_abort: None,
             sheet_origin: None,
             search_timer: None,
             history_saved: 0.,
@@ -248,18 +250,13 @@ pub fn episode_progress_pct(ep_url: &str, series_url: &str) -> Option<u32> {
 pub fn apply_catalog_filters(items: Vec<Value>, filter: &CatalogFilter) -> Vec<Value> {
     let mut filtered: Vec<Value> = items
         .into_iter()
-        .filter(|item| {
-            if filter.edition != "all" && catalogue::edition(item) != filter.edition {
-                return false;
-            }
-            true
-        })
+        .filter(|item| filter.edition == "all" || catalogue::edition(item) == filter.edition)
         .collect();
 
     // Server handles desc, r_desc, views_desc, stars_desc, r_asc, and title_asc (per category).
     // Apply lightweight local tie-break only for title_asc when viewing "all genres".
     if filter.sort == "title_asc" && filter.genre == "all" {
-        filtered.sort_by(|a, b| s(a, "title").cmp(&s(b, "title")));
+        filtered.sort_by_key(|a| s(a, "title"));
     }
     filtered
 }

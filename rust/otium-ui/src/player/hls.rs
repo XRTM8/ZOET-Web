@@ -1,18 +1,24 @@
-//! Scoped HLS.js adaptive streaming lifecycle and audio/quality selectors.
+//! Scoped HLS.js adaptive streaming lifecycle with transient retry, media-error
+//! recovery, expired-link (401/403/410) refresh, and audio/quality selectors.
 
-use super::{args, call, current, schedule_failure, STATE, video};
+use super::{args, call, current, refresh_expired_link, schedule_failure, video, STATE};
 use crate::dom::*;
+use gloo_timers::callback::Timeout;
 use js_sys::{Array, Function, Object, Reflect};
 use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 
 pub struct HlsSession {
     pub instance: JsValue,
+    pub media_recoveries: u8,
+    pub network_retries: u8,
+    pub retry_timer: Option<Timeout>,
     _handlers: Vec<Closure<dyn FnMut(JsValue, JsValue)>>,
 }
 
 pub fn stop_hls() {
     let previous = STATE.with(|c| c.borrow_mut().hls.take());
-    if let Some(previous) = previous {
+    if let Some(mut previous) = previous {
+        previous.retry_timer = None;
         let _ = call(&previous.instance, "destroy", &Array::new());
     }
 }
@@ -43,8 +49,8 @@ pub fn install_hls(url: &str, session: u64, attempt: u64) -> bool {
         ("backBufferLength", back_buf.into()),
         ("fragLoadingTimeOut", 20000.into()),
         ("manifestLoadingTimeOut", 15000.into()),
-        ("fragLoadingMaxRetry", 6.into()),
-        ("levelLoadingMaxRetry", 6.into()),
+        ("fragLoadingMaxRetry", 4.into()),
+        ("levelLoadingMaxRetry", 4.into()),
     ] {
         let _ = Reflect::set(&config, &key.into(), &value);
     }
@@ -52,10 +58,22 @@ pub fn install_hls(url: &str, session: u64, attempt: u64) -> bool {
         return false;
     };
     let events = Reflect::get(&constructor, &"Events".into()).unwrap_or(JsValue::UNDEFINED);
+    let error_types = Reflect::get(&constructor, &"ErrorTypes".into()).unwrap_or(JsValue::UNDEFINED);
+    let media_err_type = Reflect::get(&error_types, &"MEDIA_ERROR".into())
+        .ok()
+        .and_then(|v| v.as_string())
+        .unwrap_or_else(|| "mediaError".into());
+    let net_err_type = Reflect::get(&error_types, &"NETWORK_ERROR".into())
+        .ok()
+        .and_then(|v| v.as_string())
+        .unwrap_or_else(|| "networkError".into());
+
     let mut handlers = vec![];
     for name in ["MANIFEST_PARSED", "ERROR"] {
         let name = name.to_string();
         let instance = engine.clone();
+        let media_err_type = media_err_type.clone();
+        let net_err_type = net_err_type.clone();
         let event = Reflect::get(&events, &JsValue::from_str(&name))
             .unwrap_or_else(|_| JsValue::from_str(&name));
         let callback = Closure::wrap(Box::new(move |_event: JsValue, data: JsValue| {
@@ -64,15 +82,88 @@ pub fn install_hls(url: &str, session: u64, attempt: u64) -> bool {
             }
             match name.as_str() {
                 "ERROR" => {
-                    if Reflect::get(&data, &"fatal".into())
+                    let fatal = Reflect::get(&data, &"fatal".into())
                         .ok()
                         .and_then(|v| v.as_bool())
-                        == Some(true)
-                    {
-                        schedule_failure(session, attempt);
+                        == Some(true);
+                    if !fatal {
+                        return;
                     }
+                    let err_type = Reflect::get(&data, &"type".into())
+                        .ok()
+                        .and_then(|v| v.as_string())
+                        .unwrap_or_default();
+                    let status_code = Reflect::get(&data, &"response".into())
+                        .ok()
+                        .and_then(|resp| Reflect::get(&resp, &"code".into()).ok())
+                        .and_then(|v| v.as_f64())
+                        .map(|n| n as u16)
+                        .unwrap_or(0);
+
+                    if err_type == net_err_type && matches!(status_code, 401 | 403 | 410) {
+                        if refresh_expired_link(session, attempt) {
+                            return;
+                        }
+                        schedule_failure(session, attempt);
+                        return;
+                    }
+
+                    if err_type == media_err_type {
+                        let recover = STATE.with(|c| {
+                            let mut p = c.borrow_mut();
+                            let hls = p.hls.as_mut()?;
+                            if hls.media_recoveries < 2 {
+                                hls.media_recoveries += 1;
+                                Some(hls.instance.clone())
+                            } else {
+                                None
+                            }
+                        });
+                        if let Some(inst) = recover {
+                            let _ = call(&inst, "recoverMediaError", &Array::new());
+                            return;
+                        }
+                    }
+
+                    if err_type == net_err_type {
+                        let retry_delay = STATE.with(|c| {
+                            let mut p = c.borrow_mut();
+                            let hls = p.hls.as_mut()?;
+                            if hls.network_retries < 2 {
+                                hls.network_retries += 1;
+                                Some(if hls.network_retries == 1 { 600 } else { 1500 })
+                            } else {
+                                None
+                            }
+                        });
+                        if let Some(delay_ms) = retry_delay {
+                            let inst_retry = instance.clone();
+                            let timer = Timeout::new(delay_ms, move || {
+                                if current(session, attempt) {
+                                    let _ = call(
+                                        &inst_retry,
+                                        "startLoad",
+                                        &args(&[JsValue::from_f64(-1.)]),
+                                    );
+                                }
+                            });
+                            STATE.with(|c| {
+                                if let Some(hls) = c.borrow_mut().hls.as_mut() {
+                                    hls.retry_timer = Some(timer);
+                                }
+                            });
+                            return;
+                        }
+                    }
+
+                    schedule_failure(session, attempt);
                 }
                 "MANIFEST_PARSED" => {
+                    STATE.with(|c| {
+                        if let Some(hls) = c.borrow_mut().hls.as_mut() {
+                            hls.network_retries = 0;
+                        }
+                    });
                     let levels = Reflect::get(&instance, &"levels".into())
                         .map(|v| Array::from(&v))
                         .unwrap_or_default();
@@ -129,6 +220,9 @@ pub fn install_hls(url: &str, session: u64, attempt: u64) -> bool {
     STATE.with(|c| {
         c.borrow_mut().hls = Some(HlsSession {
             instance: engine.clone(),
+            media_recoveries: 0,
+            network_retries: 0,
+            retry_timer: None,
             _handlers: handlers,
         })
     });

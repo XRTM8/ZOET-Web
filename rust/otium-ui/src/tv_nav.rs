@@ -138,6 +138,18 @@ fn grid_navigate(grid: &Element, current: &Element, key: &str) -> bool {
                 }
                 None
             } else if is_tv {
+                if let Some(filter_target) = document()
+                    .query_selector("#catalogFilterBar:not(.hidden) .filter-pill.active, #catalogFilterBar:not(.hidden) .filter-pill, #catalogFilterBar:not(.hidden) .filter-select")
+                    .ok()
+                    .flatten()
+                    .and_then(|e| e.dyn_into::<HtmlElement>().ok())
+                {
+                    let _ = filter_target.focus();
+                    if let Ok(Some(canvas)) = grid.closest("#contentCanvas") {
+                        canvas.set_scroll_top(0);
+                    }
+                    return true;
+                }
                 let top_btn = if try_el("tabMovies").is_some_and(|e| e.class_list().contains("active")) {
                     "tabMovies"
                 } else if try_el("tabSeries").is_some_and(|e| e.class_list().contains("active")) {
@@ -178,7 +190,13 @@ fn grid_navigate(grid: &Element, current: &Element, key: &str) -> bool {
 
 fn list_navigate(current: &Element, key: &str) -> bool {
     if is_tv_mode() {
-        if key == "ArrowRight" {
+        let is_rtl = document()
+            .document_element()
+            .and_then(|e| e.get_attribute("dir"))
+            .as_deref()
+            != Some("ltr");
+        let toward_meta = if is_rtl { "ArrowRight" } else { "ArrowLeft" };
+        if key == toward_meta {
             if let Some(resume_btn) = document()
                 .query_selector(".series-resume-btn")
                 .ok()
@@ -278,6 +296,25 @@ pub fn remote_focus_key(key: &str) {
             if in_top
                 && try_el("seriesSection").is_some_and(|s| !s.class_list().contains("hidden"))
             {
+                if let Some(filter_target) = document()
+                    .query_selector("#catalogFilterBar:not(.hidden) .filter-pill.active, #catalogFilterBar:not(.hidden) .filter-pill")
+                    .ok()
+                    .flatten()
+                    .and_then(|e| e.dyn_into::<HtmlElement>().ok())
+                {
+                    let _ = filter_target.focus();
+                    return;
+                }
+                if let Some(first_card) = try_el("seriesGrid")
+                    .and_then(|g| g.first_element_child())
+                    .and_then(|e| e.dyn_into::<HtmlElement>().ok())
+                {
+                    let _ = first_card.focus();
+                    tv_scroll_into_view(&first_card);
+                    return;
+                }
+            }
+            if curr.closest("#catalogFilterBar").ok().flatten().is_some() {
                 if let Some(first_card) = try_el("seriesGrid")
                     .and_then(|g| g.first_element_child())
                     .and_then(|e| e.dyn_into::<HtmlElement>().ok())
@@ -288,7 +325,22 @@ pub fn remote_focus_key(key: &str) {
                 }
             }
         }
-        if is_tv && curr.class_list().contains("series-resume-btn") && key == "ArrowLeft" {
+        if is_tv && key == "ArrowUp" && curr.closest("#catalogFilterBar").ok().flatten().is_some() {
+            let top_btn = if try_el("tabMovies").is_some_and(|e| e.class_list().contains("active")) {
+                "tabMovies"
+            } else {
+                "tabSeries"
+            };
+            focus(top_btn);
+            return;
+        }
+        let is_rtl = document()
+            .document_element()
+            .and_then(|e| e.get_attribute("dir"))
+            .as_deref()
+            != Some("ltr");
+        let toward_episodes = if is_rtl { "ArrowLeft" } else { "ArrowRight" };
+        if is_tv && curr.class_list().contains("series-resume-btn") && key == toward_episodes {
             if let Some(first_ep) = document()
                 .query_selector(".sheet-episode-grid .episode-card")
                 .ok()

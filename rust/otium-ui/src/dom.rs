@@ -63,6 +63,36 @@ pub fn esc(value: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+/// Sanitizes URLs placed in `href`/`src`/CSS `url(...)`, rejecting dangerous schemes
+/// (`javascript:`, `data:`, `vbscript:`) and control characters.
+pub fn safe_url(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.bytes().any(|b| b < 0x20 || b == 0x7f) {
+        return String::new();
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("https://")
+        || lower.starts_with("http://")
+        || trimmed.starts_with('/') && !trimmed.starts_with("//")
+        || trimmed.starts_with("./")
+    {
+        trimmed.to_owned()
+    } else {
+        String::new()
+    }
+}
+
+/// Validates a media reference from query parameters, backups, or cards.
+pub fn safe_media_ref(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if let Some(id) = trimmed.strip_prefix("cinemana:") {
+        return !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit());
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://"))
+        && !trimmed.bytes().any(|b| b < 0x20 || b == 0x7f)
+}
+
 pub fn s(value: &Value, key: &str) -> String {
     match &value[key] {
         Value::String(s) => s.clone(),

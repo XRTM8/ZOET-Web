@@ -1,7 +1,7 @@
 //! Player sheets, episode drawer, quality/audio/subtitle options, and edition switcher.
 
 use super::*;
-use crate::{api, app, catalogue, dom::*, icons, state};
+use crate::{api, app, catalogue, dom::*, icons, pill, state};
 use serde_json::{json, Value};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
@@ -114,8 +114,8 @@ fn episode_card(
             icons::FILM.into()
         } else {
             format!(
-                "<img src=\"{}\" alt=\"\" loading=\"lazy\" decoding=\"async\">",
-                esc(artwork)
+                "<img src=\"{}\" alt=\"\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">",
+                esc(&safe_url(artwork))
             )
         },
         icons::PLAY,
@@ -150,18 +150,22 @@ pub fn render_drawer() {
         show("drawerSeasonTabs", true);
         html(
             "drawerSeasonTabs",
-            &seasons
-                .iter()
-                .map(|s| {
-                    format!(
-                        "<button class=\"season-tab {}\" data-player-action=\"season\" data-season=\"{}\">الموسم {}</button>",
-                        if *s == active_season { "active" } else { "" },
-                        esc(s),
-                        esc(s)
-                    )
-                })
-                .collect::<String>(),
+            &format!(
+                "<span class=\"pill-indicator\" aria-hidden=\"true\"></span>{}",
+                seasons
+                    .iter()
+                    .map(|s| {
+                        format!(
+                            "<button type=\"button\" class=\"season-tab {}\" data-player-action=\"season\" data-season=\"{}\">الموسم {}</button>",
+                            if *s == active_season { "active" } else { "" },
+                            esc(s),
+                            esc(s)
+                        )
+                    })
+                    .collect::<String>()
+            ),
         );
+        pill::sync_now();
     } else {
         show("drawerSeasonTabs", false);
     }
@@ -204,7 +208,19 @@ pub fn render_drawer() {
             &content
         },
     );
-    text("drawerCount", &format!("{} حلقة", episodes.len()));
+    let ep_count = episodes.len();
+    let ep_word = match ep_count {
+        1 => "حلقة واحدة",
+        2 => "حلقتان",
+        3..=10 => "حلقات",
+        _ => "حلقة",
+    };
+    let ep_label = if ep_count <= 2 {
+        ep_word.to_owned()
+    } else {
+        format!("{ep_count} {ep_word}")
+    };
+    text("drawerCount", &ep_label);
     if let Some(scroller) = try_el("drawerEpisodesCarousel") {
         if let Ok(Some(active_el)) = scroller.query_selector(".episode-card.active") {
             let sr = scroller.get_bounding_client_rect();
@@ -253,51 +269,7 @@ pub fn all_episodes() {
 }
 
 pub fn open_sources() {
-    let Some(episode) = episode_identity() else {
-        return;
-    };
-    let group = app::known_series().into_iter().find(|item| {
-        s(item, "url") == s(&episode, "seriesUrl")
-            || rows(item, "offers")
-                .iter()
-                .any(|o| s(o, "url") == s(&episode, "seriesUrl"))
-    });
-    let offers = group
-        .as_ref()
-        .map(|g| rows(g, "offers"))
-        .unwrap_or_default();
-    let mut content = String::new();
-    let ed = catalogue::edition(&episode);
-    let is_dubbed = ed == "dubbed";
-    let target_ed = if is_dubbed { "original" } else { "dubbed" };
-    let target_label = if is_dubbed { "المترجمة" } else { "المدبلجة" };
-    let target_pill = if is_dubbed {
-        format!("<span class=\"sheet-pill subbed\">{} مترجم</span>", icons::SUBTITLES)
-    } else {
-        format!("<span class=\"sheet-pill dubbed\">{} مدبلج</span>", icons::DUBBED)
-    };
-    let direct_url = offers
-        .iter()
-        .find(|o| catalogue::edition(o) == target_ed)
-        .map(|o| s(o, "url"))
-        .unwrap_or_default();
-    let instant_label = if !direct_url.is_empty() { " (فوري)" } else { "" };
-    content.push_str(&format!(
-        "<button class=\"sheet-row highlight-edition\" data-player-action=\"switch-edition\" data-edition=\"{}\" data-url=\"{}\"><span>التبديل إلى النسخة {}{}</span>{}</button>",
-        target_ed,
-        esc(&direct_url),
-        target_label,
-        instant_label,
-        target_pill
-    ));
-    if !rows(&episode, "directStreams").is_empty() {
-        content.push_str(&format!(
-            "<button class=\"sheet-row\" data-player-action=\"direct\"><span>بث سينمانا المباشر</span><span class=\"sheet-pill\">{}</span></button>",
-            "يعمل الآن"
-        ));
-    }
-    content.push_str("<p class=\"source-switch-note\">يعمل البث مباشرة من خوادم شبكتي سينمانا مع حفظ موضع وزمن المشاهدة تلقائياً عند التبديل بين المترجم والمدبلج.</p>");
-    app::open_sheet("خيارات المصدر والنسخة", &content);
+    open_settings_sheet("quality");
 }
 
 fn begin_switch(title: &str) -> (u64, u64, Option<AbortController>) {
@@ -718,91 +690,13 @@ fn switch_provider(url: String) {
 }
 
 pub fn open_quality() {
+    open_settings_sheet("quality");
+}
+
+pub fn open_settings_sheet(active_tab: &str) {
     let Some(episode) = current_episode() else {
         return;
     };
-    let mut content = "<div class=\"sheet-sub-title\">جودة الفيديو</div>".to_string();
-    let levels = hls::hls_levels();
-    let is_manual = storage("krmzi_quality_mode").as_deref() == Some("manual");
-    let pref_quality = storage("krmzi_pref_quality").unwrap_or_default();
-    if levels.len() > 1 {
-        let auto_icon = if !is_manual { icons::CHECK } else { "" };
-        content.push_str(&format!(
-            "<button class=\"sheet-row\" data-player-action=\"quality-auto\"><span class=\"sheet-row-label\">{auto_icon}تلقائي (تكيف ديناميكي)</span></button>"
-        ));
-    }
-    if !levels.is_empty() {
-        for (index, height) in levels.iter().enumerate() {
-            let label = if *height > 0 {
-                format!("{height}p")
-            } else {
-                format!("المستوى {}", index + 1)
-            };
-            let is_active =
-                is_manual && (label == pref_quality || format!("{height}p") == pref_quality);
-            let icon = if is_active { icons::CHECK } else { "" };
-            content.push_str(&format!(
-                "<button class=\"sheet-row\" data-player-action=\"quality-hls\" data-index=\"{index}\"><span class=\"sheet-row-label\">{icon}{label}</span></button>"
-            ));
-        }
-    } else {
-        let streams = rows(&episode, "directStreams");
-        if streams.iter().filter(|stream| stream["type"] != "hls").count() > 1 && is_manual {
-            content.push_str("<button class=\"sheet-row\" data-player-action=\"quality-default\"><span>الجودة الافتراضية</span></button>");
-        }
-        for (index, stream) in streams.iter().enumerate() {
-            if stream["type"] != "hls" {
-                let q_str = s(stream, "quality");
-                let is_active = is_manual
-                    && (q_str == pref_quality
-                        || format!("{}p", quality_height(stream)) == pref_quality);
-                let icon = if is_active { icons::CHECK } else { "" };
-                content.push_str(&format!(
-                    "<button class=\"sheet-row\" data-player-action=\"quality\" data-index=\"{index}\"><span class=\"sheet-row-label\">{icon}{}</span></button>",
-                    esc(&q_str)
-                ));
-            }
-        }
-    }
-    let audio_tracks = hls::hls_audio_tracks();
-    if audio_tracks.len() > 1 {
-        content.push_str("<div class=\"sheet-sub-title\" style=\"margin-top:14px;\">المسار الصوتي</div>");
-        let active = hls::current_hls_audio_track();
-        for (index, name) in &audio_tracks {
-            let is_active = *index == active;
-            let icon = if is_active { icons::CHECK } else { "" };
-            content.push_str(&format!(
-                "<button class=\"sheet-row\" data-player-action=\"audio-track\" data-index=\"{index}\"><span class=\"sheet-row-label\">{icon}{}</span></button>",
-                esc(name)
-            ));
-        }
-    }
-    content.push_str("<div class=\"sheet-sub-title\" style=\"margin-top:14px;\">حجم خط الترجمة</div>");
-    let current_size = storage("zoet_sub_size").unwrap_or_else(|| "medium".into());
-    for (sz_key, sz_label) in [
-        ("small", "صغير"),
-        ("medium", "متوسط (افتراضي)"),
-        ("large", "كبير"),
-    ] {
-        let is_active = current_size == sz_key;
-        let icon = if is_active { icons::CHECK } else { "" };
-        content.push_str(&format!(
-            "<button class=\"sheet-row\" data-player-action=\"sub-size\" data-size=\"{sz_key}\"><span class=\"sheet-row-label\">{icon}{sz_label}</span></button>"
-        ));
-    }
-    content.push_str("<div class=\"sheet-sub-title\" style=\"margin-top:14px;\">لون خط الترجمة</div>");
-    let current_color = storage("zoet_sub_color").unwrap_or_else(|| "yellow".into());
-    for (c_key, c_label, _) in SUB_COLORS {
-        let is_active = current_color == c_key;
-        let icon = if is_active { icons::CHECK } else { "" };
-        content.push_str(&format!(
-            "<button class=\"sheet-row\" data-player-action=\"sub-color\" data-color=\"{c_key}\"><span class=\"sheet-row-label\">{icon}{c_label}</span></button>"
-        ));
-    }
-    app::open_sheet("خيارات المشغل والصوت", &content);
-}
-
-pub fn open_tools_sheet() {
     let v = video();
     let cur_rate = v.playback_rate();
     let cur_fit = storage("otium_fit_mode").unwrap_or_else(|| "contain".into());
@@ -815,77 +709,211 @@ pub fn open_tools_sheet() {
     let is_wide = try_el("mobilePlayer").is_some_and(|e| e.class_list().contains("wide-mode"));
 
     let mut html = String::from("<div class=\"player-tools-sheet\">");
-
-    html.push_str("<div class=\"sheet-sub-title\">سرعة التشغيل</div><div class=\"sheet-chip-grid\">");
-    for rate in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] {
-        let active = (cur_rate - rate).abs() < 0.05;
-        let label = if (rate - 1.0).abs() < 0.01 {
-            "عادي 1×".into()
-        } else {
-            format!("{rate}×")
-        };
+    html.push_str("<div class=\"player-settings-tabs pill-group\" data-pill-group=\"player-settings-tabs\" role=\"tablist\" aria-label=\"إعدادات المشغل\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>");
+    for (tab_id, tab_label) in [
+        ("quality", "الجودة"),
+        ("speed", "السرعة"),
+        ("subtitles", "الترجمة"),
+        ("display", "العرض"),
+    ] {
+        let is_active = active_tab == tab_id;
         html.push_str(&format!(
-            "<button class=\"sheet-chip-btn {}\" data-player-action=\"speed\" data-rate=\"{rate}\">{label}</button>",
-            if active { "active" } else { "" }
+            "<button type=\"button\" class=\"player-settings-tab {}\" role=\"tab\" aria-selected=\"{is_active}\" data-player-action=\"settings-tab\" data-tab=\"{tab_id}\">{tab_label}</button>",
+            if is_active { "active" } else { "" }
         ));
     }
     html.push_str("</div>");
 
-    html.push_str("<div class=\"sheet-sub-title\">أبعاد العرض</div><div class=\"sheet-chip-grid\">");
+    // Pane 1: Quality + Audio + Edition
+    html.push_str(&format!(
+        "<div class=\"player-settings-pane {}\" data-settings-pane=\"quality\">",
+        if active_tab == "quality" { "" } else { "hidden" }
+    ));
+    let levels = hls::hls_levels();
+    let is_manual = storage("krmzi_quality_mode").as_deref() == Some("manual");
+    let pref_quality = storage("krmzi_pref_quality").unwrap_or_default();
+    if levels.len() > 1 {
+        let auto_icon = if !is_manual { icons::CHECK } else { "" };
+        html.push_str(&format!(
+            "<button type=\"button\" class=\"sheet-row\" data-player-action=\"quality-auto\"><span class=\"sheet-row-label\">{auto_icon}تلقائي (تكيف ديناميكي)</span></button>"
+        ));
+    }
+    if !levels.is_empty() {
+        for (index, height) in levels.iter().enumerate() {
+            let label = if *height >= 2160 {
+                "4K".to_owned()
+            } else if *height > 0 {
+                format!("{height}p")
+            } else {
+                format!("المستوى {}", index + 1)
+            };
+            let is_active =
+                is_manual && (label == pref_quality || format!("{height}p") == pref_quality);
+            let icon = if is_active { icons::CHECK } else { "" };
+            html.push_str(&format!(
+                "<button type=\"button\" class=\"sheet-row\" data-player-action=\"quality-hls\" data-index=\"{index}\"><span class=\"sheet-row-label\">{icon}{label}</span></button>"
+            ));
+        }
+    } else {
+        let streams = rows(&episode, "directStreams");
+        if streams.iter().filter(|stream| stream["type"] != "hls").count() > 1 && is_manual {
+            html.push_str("<button type=\"button\" class=\"sheet-row\" data-player-action=\"quality-default\"><span>الجودة الافتراضية</span></button>");
+        }
+        for (index, stream) in streams.iter().enumerate() {
+            if stream["type"] != "hls" {
+                let q_str = s(stream, "quality");
+                let is_active = is_manual
+                    && (q_str == pref_quality
+                        || format!("{}p", quality_height(stream)) == pref_quality);
+                let icon = if is_active { icons::CHECK } else { "" };
+                html.push_str(&format!(
+                    "<button type=\"button\" class=\"sheet-row\" data-player-action=\"quality\" data-index=\"{index}\"><span class=\"sheet-row-label\">{icon}{}</span></button>",
+                    esc(&q_str)
+                ));
+            }
+        }
+    }
+    let audio_tracks = hls::hls_audio_tracks();
+    if audio_tracks.len() > 1 {
+        html.push_str("<div class=\"sheet-sub-title\">المسار الصوتي</div>");
+        let active = hls::current_hls_audio_track();
+        for (index, name) in &audio_tracks {
+            let icon = if *index == active { icons::CHECK } else { "" };
+            html.push_str(&format!(
+                "<button type=\"button\" class=\"sheet-row\" data-player-action=\"audio-track\" data-index=\"{index}\"><span class=\"sheet-row-label\">{icon}{}</span></button>",
+                esc(name)
+            ));
+        }
+    }
+    let ed = catalogue::edition(&episode);
+    let is_dubbed = ed == "dubbed";
+    let target_ed = if is_dubbed { "original" } else { "dubbed" };
+    let target_label = if is_dubbed { "المترجمة" } else { "المدبلجة" };
+    let target_pill = if is_dubbed {
+        format!("<span class=\"sheet-pill subbed\">{} مترجم</span>", icons::SUBTITLES)
+    } else {
+        format!("<span class=\"sheet-pill dubbed\">{} مدبلج</span>", icons::DUBBED)
+    };
+    let group = app::known_series().into_iter().find(|item| {
+        s(item, "url") == s(&episode, "seriesUrl")
+            || rows(item, "offers")
+                .iter()
+                .any(|o| s(o, "url") == s(&episode, "seriesUrl"))
+    });
+    let direct_url = group
+        .as_ref()
+        .map(|g| rows(g, "offers"))
+        .unwrap_or_default()
+        .iter()
+        .find(|o| catalogue::edition(o) == target_ed)
+        .map(|o| s(o, "url"))
+        .unwrap_or_default();
+    html.push_str(&format!(
+        "<div class=\"sheet-sub-title\">النسخة</div>\
+        <button type=\"button\" class=\"sheet-row highlight-edition\" data-player-action=\"switch-edition\" data-edition=\"{target_ed}\" data-url=\"{}\"><span>التبديل إلى النسخة {target_label}</span>{target_pill}</button></div>",
+        esc(&direct_url)
+    ));
+
+    // Pane 2: Speed
+    html.push_str(&format!(
+        "<div class=\"player-settings-pane {}\" data-settings-pane=\"speed\">",
+        if active_tab == "speed" { "" } else { "hidden" }
+    ));
+    html.push_str("<div class=\"sheet-sub-title\">سرعة التشغيل</div><div class=\"sheet-chip-grid pill-group\" data-pill-group=\"speed\" role=\"group\" aria-label=\"سرعة التشغيل\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>");
+    for rate in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] {
+        let active = (cur_rate - rate).abs() < 0.05;
+        let label = format!("{rate}×");
+        html.push_str(&format!(
+            "<button type=\"button\" class=\"sheet-chip-btn {}\" data-player-action=\"speed\" data-rate=\"{rate}\" aria-pressed=\"{active}\" dir=\"ltr\">{label}</button>",
+            if active { "active" } else { "" }
+        ));
+    }
+    html.push_str("</div></div>");
+
+    // Pane 3: Subtitles
+    html.push_str(&format!(
+        "<div class=\"player-settings-pane {}\" data-settings-pane=\"subtitles\">",
+        if active_tab == "subtitles" { "" } else { "hidden" }
+    ));
+    html.push_str("<div class=\"sheet-sub-title\">حجم خط الترجمة</div>");
+    let current_size = storage("zoet_sub_size").unwrap_or_else(|| "medium".into());
+    html.push_str("<div class=\"sheet-chip-grid pill-group\" data-pill-group=\"sub-size\" role=\"group\" aria-label=\"حجم خط الترجمة\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>");
+    for (sz_key, sz_label) in [
+        ("small", "صغير"),
+        ("medium", "متوسط"),
+        ("large", "كبير"),
+    ] {
+        let is_active = current_size == sz_key;
+        html.push_str(&format!(
+            "<button type=\"button\" class=\"sheet-chip-btn {}\" data-player-action=\"sub-size\" data-size=\"{sz_key}\" aria-pressed=\"{is_active}\">{sz_label}</button>",
+            if is_active { "active" } else { "" }
+        ));
+    }
+    html.push_str("</div><div class=\"sheet-sub-title\">لون خط الترجمة</div>");
+    let current_color = storage("zoet_sub_color").unwrap_or_else(|| "yellow".into());
+    html.push_str("<div class=\"sheet-chip-grid pill-group\" data-pill-group=\"sub-color\" role=\"group\" aria-label=\"لون خط الترجمة\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>");
+    for (c_key, c_label, _) in SUB_COLORS {
+        let is_active = current_color == c_key;
+        html.push_str(&format!(
+            "<button type=\"button\" class=\"sheet-chip-btn {}\" data-player-action=\"sub-color\" data-color=\"{c_key}\" aria-pressed=\"{is_active}\">{c_label}</button>",
+            if is_active { "active" } else { "" }
+        ));
+    }
+    html.push_str("</div><div class=\"sheet-sub-title\">التزامن والملفات</div><div class=\"sheet-chip-grid\">");
+    if has_subs {
+        html.push_str("<button type=\"button\" class=\"sheet-chip-btn\" data-player-action=\"sub-toggle\">تشغيل / إيقاف</button>");
+    }
+    let offset_label = if cur_offset.abs() < 0.05 {
+        "0.0ث".to_owned()
+    } else {
+        format!("{cur_offset:+.1}ث")
+    };
+    html.push_str(&format!(
+        "<button type=\"button\" class=\"sheet-chip-btn\" data-player-action=\"sub-delay\" data-delta=\"-0.5\">تقديم <bdi dir=\"ltr\">-0.5</bdi>ث</button>\
+        <button type=\"button\" class=\"sheet-chip-btn\" id=\"subDelayResetBtn\" data-player-action=\"sub-delay-reset\">تصفير (<bdi dir=\"ltr\">{offset_label}</bdi>)</button>\
+        <button type=\"button\" class=\"sheet-chip-btn\" data-player-action=\"sub-delay\" data-delta=\"0.5\">تأخير <bdi dir=\"ltr\">+0.5</bdi>ث</button>"
+    ));
+    html.push_str("<button type=\"button\" class=\"sheet-chip-btn\" data-player-action=\"sub-import\">تحميل ملف <bdi dir=\"ltr\">SRT / VTT</bdi></button></div></div>");
+
+    // Pane 4: Display & Extras
+    html.push_str(&format!(
+        "<div class=\"player-settings-pane {}\" data-settings-pane=\"display\">",
+        if active_tab == "display" { "" } else { "hidden" }
+    ));
+    html.push_str("<div class=\"sheet-sub-title\">أبعاد العرض</div><div class=\"sheet-chip-grid pill-group\" data-pill-group=\"fit\" role=\"group\" aria-label=\"أبعاد العرض\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>");
     for (mode, label) in [
-        ("contain", "الإطار الكامل"),
+        ("contain", "ملاءمة"),
         ("cover", "ملء الشاشة"),
-        ("fill", "تمدد"),
+        ("fill", "تمديد"),
     ] {
         let active = cur_fit == mode;
         html.push_str(&format!(
-            "<button class=\"sheet-chip-btn {}\" data-player-action=\"fit-mode\" data-mode=\"{mode}\">{label}</button>",
+            "<button type=\"button\" class=\"sheet-chip-btn {}\" data-player-action=\"fit-mode\" data-mode=\"{mode}\" aria-pressed=\"{active}\">{label}</button>",
             if active { "active" } else { "" }
         ));
     }
-    html.push_str("</div>");
-
-    html.push_str("<div class=\"sheet-sub-title\">فلاتر الصورة</div><div class=\"sheet-chip-grid\">");
+    html.push_str("</div><div class=\"sheet-sub-title\">فلاتر الصورة</div><div class=\"sheet-chip-grid pill-group\" data-pill-group=\"filter\" role=\"group\" aria-label=\"فلاتر الصورة\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>");
     for (id, label, _) in FILTERS {
         let active = cur_filter == id;
         html.push_str(&format!(
-            "<button class=\"sheet-chip-btn {}\" data-player-action=\"filter-preset\" data-filter=\"{id}\">{label}</button>",
+            "<button type=\"button\" class=\"sheet-chip-btn {}\" data-player-action=\"filter-preset\" data-filter=\"{id}\" aria-pressed=\"{active}\">{label}</button>",
             if active { "active" } else { "" }
         ));
     }
-    html.push_str("</div>");
-
-    html.push_str("<div class=\"sheet-sub-title\">الترجمة والتزامن</div><div class=\"sheet-chip-grid\">");
-    if has_subs {
-        html.push_str("<button class=\"sheet-chip-btn\" data-player-action=\"sub-toggle\">تشغيل / إيقاف الترجمة</button>");
-    }
+    html.push_str("</div><div class=\"sheet-sub-title\">أدوات</div>");
     html.push_str(&format!(
-        "<button class=\"sheet-chip-btn\" data-player-action=\"sub-delay\" data-delta=\"-0.5\">تقديم -0.5ث</button>\
-        <button class=\"sheet-chip-btn\" data-player-action=\"sub-delay-reset\">تصفير ({:+.1}ث)</button>\
-        <button class=\"sheet-chip-btn\" data-player-action=\"sub-delay\" data-delta=\"0.5\">تأخير +0.5ث</button>",
-        cur_offset
-    ));
-    html.push_str("<button class=\"sheet-chip-btn\" data-player-action=\"sub-import\">تحميل ملف (.srt / .vtt)</button></div>");
-
-    html.push_str("<div class=\"sheet-sub-title\">إجراءات سريعة</div>");
-    html.push_str(&format!(
-        "<button class=\"sheet-row\" data-player-action=\"skip-intro\"><span class=\"sheet-row-label\">{}<span>تخطي شارة البداية (+85 ثانية)</span></span><span class=\"sheet-pill\">مقدمة [I]</span></button>",
-        icons::FAST_FORWARD
-    ));
-    html.push_str(&format!(
-        "<button class=\"sheet-row\" data-player-action=\"open-external\"><span class=\"sheet-row-label\">{}<span>تشغيل بمشغل خارجي (VLC / MX Player)</span></span><span class=\"sheet-pill\">مشغل خارجي</span></button>",
+        "<button type=\"button\" class=\"sheet-row\" data-player-action=\"open-external\"><span class=\"sheet-row-label\">{}<span>مشغل خارجي (VLC / MX Player)</span></span></button>",
         icons::EXTERNAL_LINK
     ));
     html.push_str(&format!(
-        "<button class=\"sheet-row\" data-player-action=\"lock-touch\"><span class=\"sheet-row-label\">{}<span>{}</span></span><span class=\"sheet-pill\">لمنع النقرات العرضية</span></button>",
+        "<button type=\"button\" class=\"sheet-row\" data-player-action=\"lock-touch\"><span class=\"sheet-row-label\">{}<span>{}</span></span></button>",
         icons::LOCK,
         if is_locked { "إلغاء قفل شاشة اللمس" } else { "قفل شاشة اللمس" }
     ));
     html.push_str(&format!(
-        "<button class=\"sheet-row\" data-player-action=\"snapshot\"><span class=\"sheet-row-label\">{}<span>التقاط صورة من المشهد</span></span><span class=\"sheet-pill\">PNG</span></button>",
+        "<button type=\"button\" class=\"sheet-row\" data-player-action=\"snapshot\"><span class=\"sheet-row-label\">{}<span>التقاط لقطة شاشة (PNG)</span></span></button>",
         icons::CAMERA
     ));
-    html.push_str("<button class=\"sheet-row\" data-player-action=\"toggle-pip\"><span>صورة داخل صورة (نافذة عائمة)</span><span class=\"sheet-pill\">PiP</span></button>");
     if window()
         .inner_width()
         .ok()
@@ -894,13 +922,30 @@ pub fn open_tools_sheet() {
         >= 1024.
     {
         html.push_str(&format!(
-            "<button class=\"sheet-row\" data-player-action=\"toggle-theater\"><span>{}</span><span class=\"sheet-pill\">T</span></button>",
+            "<button type=\"button\" class=\"sheet-row\" data-player-action=\"toggle-theater\"><span>{}</span><span class=\"sheet-pill\">T</span></button>",
             if is_wide { "إظهار قائمة الحلقات الجانبية" } else { "وضع الشاشة العريضة" }
         ));
     }
-    html.push_str("<button class=\"sheet-row\" data-player-action=\"controls-help\"><span>اختصارات التحكم والريموت</span><span class=\"sheet-pill\">؟</span></button>");
-    html.push_str("</div>");
-    app::open_sheet("أدوات المشغل", &html);
+    html.push_str("<button type=\"button\" class=\"sheet-row\" data-player-action=\"controls-help\"><span>اختصارات التحكم</span><span class=\"sheet-pill\">؟</span></button>");
+    html.push_str("</div></div>");
+
+    app::open_sheet("إعدادات المشغل", &html);
+    pill::sync_now();
+}
+
+fn mark_group_active(row: &Element) {
+    if let Ok(Some(group)) = row.closest(".pill-group") {
+        if let Ok(buttons) = group.query_selector_all(":scope > button") {
+            for i in 0..buttons.length() {
+                if let Some(btn) = buttons.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                    let is_active = btn == *row;
+                    let _ = btn.class_list().toggle_with_force("active", is_active);
+                    let _ = btn.set_attribute("aria-pressed", if is_active { "true" } else { "false" });
+                }
+            }
+        }
+        pill::sync_now();
+    }
 }
 
 pub fn action(row: Element) {
@@ -911,6 +956,20 @@ pub fn action(row: Element) {
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or(0);
     match kind.as_str() {
+        "settings-tab" => {
+            let tab = row.get_attribute("data-tab").unwrap_or_else(|| "quality".into());
+            mark_group_active(&row);
+            if let Ok(panes) = document().query_selector_all("[data-settings-pane]") {
+                for i in 0..panes.length() {
+                    if let Some(pane) = panes.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                        let show_pane =
+                            pane.get_attribute("data-settings-pane").as_deref() == Some(&tab);
+                        let _ = pane.class_list().toggle_with_force("hidden", !show_pane);
+                    }
+                }
+            }
+            pill::sync_now();
+        }
         "episode" => {
             app::close_sheet();
             open_episode(url, None);
@@ -988,7 +1047,7 @@ pub fn action(row: Element) {
             if let Some(sz) = row.get_attribute("data-size") {
                 store("zoet_sub_size", &sz);
                 apply_sub_size();
-                app::close_sheet();
+                mark_group_active(&row);
                 pill("تم ضبط حجم الترجمة");
             }
         }
@@ -997,15 +1056,15 @@ pub fn action(row: Element) {
                 store("zoet_sub_color", &c);
                 if let Some((_, label, hex)) = SUB_COLORS.iter().find(|(id, _, _)| id == &c) {
                     apply_sub_color(hex);
+                    mark_group_active(&row);
                     pill(&format!("لون الترجمة: {label}"));
                 }
-                app::close_sheet();
             }
         }
         "speed" => {
             if let Ok(rate) = row.get_attribute("data-rate").unwrap_or_default().parse::<f64>() {
                 controls::set_speed(rate);
-                open_tools_sheet();
+                mark_group_active(&row);
             }
         }
         "fit-mode" => {
@@ -1013,7 +1072,7 @@ pub fn action(row: Element) {
                 .get_attribute("data-mode")
                 .unwrap_or_else(|| "contain".into());
             controls::apply_fit_mode(&mode);
-            open_tools_sheet();
+            mark_group_active(&row);
         }
         "filter-preset" => {
             let fid = row
@@ -1023,23 +1082,23 @@ pub fn action(row: Element) {
                 store("zoet_video_filter", id);
                 apply_video_filter(css);
                 sync_tool_states();
+                mark_group_active(&row);
                 pill(&format!("فلتر الصورة: {label}"));
-                open_tools_sheet();
             }
         }
         "sub-toggle" => {
             toggle_subtitles();
-            open_tools_sheet();
         }
         "sub-delay" => {
             if let Ok(delta) = row.get_attribute("data-delta").unwrap_or_default().parse::<f64>() {
                 controls::adjust_sub_delay(delta);
-                open_tools_sheet();
+                let cur_offset = STATE.with(|c| c.borrow().sub_offset);
+                text("subDelayResetBtn", &format!("تصفير ({:+.1}ث)", cur_offset));
             }
         }
         "sub-delay-reset" => {
             controls::reset_sub_delay();
-            open_tools_sheet();
+            text("subDelayResetBtn", "تصفير (+0.0ث)");
         }
         "sub-import" => {
             app::close_sheet();

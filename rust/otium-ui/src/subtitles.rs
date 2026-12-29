@@ -104,6 +104,23 @@ fn strip_ass_and_font_tags(line: &str) -> String {
     out
 }
 
+fn wrap_arabic_bidi(line: &str) -> String {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let has_arabic = trimmed.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+    let has_bidi_mark = trimmed
+        .chars()
+        .next()
+        .is_some_and(|c| matches!(c, '\u{202B}' | '\u{2067}' | '\u{200F}'));
+    if has_arabic && !has_bidi_mark {
+        format!("\u{2067}{trimmed}\u{2069}")
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 fn is_srt_timing_line(line: &str) -> bool {
     line.contains("-->") && line.contains(':')
 }
@@ -136,7 +153,7 @@ pub fn srt_to_vtt(raw: &str) -> String {
                 if t.is_empty() || t.starts_with("WEBVTT") || is_srt_timing_line(t) || t.starts_with("NOTE") {
                     line.to_owned()
                 } else {
-                    strip_ass_and_font_tags(line)
+                    wrap_arabic_bidi(&strip_ass_and_font_tags(line))
                 }
             })
             .collect::<Vec<_>>()
@@ -166,9 +183,9 @@ pub fn srt_to_vtt(raw: &str) -> String {
         out.push_str(&format_vtt_timing(lines[idx]));
         out.push('\n');
         for text_line in &lines[idx + 1..] {
-            let cleaned = strip_ass_and_font_tags(text_line);
-            if !cleaned.trim().is_empty() {
-                out.push_str(cleaned.trim());
+            let cleaned = wrap_arabic_bidi(&strip_ass_and_font_tags(text_line));
+            if !cleaned.is_empty() {
+                out.push_str(&cleaned);
                 out.push('\n');
             }
         }
@@ -229,6 +246,10 @@ pub fn read_file_and_attach(
         crate::player::pill("يرجى اختيار ملف ترجمة بصيغة .srt أو .vtt");
         return;
     }
+    if file.size() > 5.0 * 1024.0 * 1024.0 {
+        crate::player::pill("ملف الترجمة كبير جداً (الحد 5 ميجابايت)");
+        return;
+    }
     let Ok(reader) = FileReader::new() else {
         return;
     };
@@ -263,6 +284,15 @@ mod tests {
         assert!(!vtt.contains("{\\an8}"));
         assert!(!vtt.contains("<font"));
         assert!(!vtt.contains("\n1\n"));
+    }
+
+    #[test]
+    fn isolates_arabic_cue_lines_for_bidi_safety() {
+        let srt = "1\n00:00:01,000 --> 00:00:03,000\nمرحباً يا Hello!\n\n2\n00:00:04,000 --> 00:00:06,000\nPure English line.\n";
+        let vtt = srt_to_vtt(srt);
+        assert!(vtt.contains("\u{2067}مرحباً يا Hello!\u{2069}"));
+        assert!(vtt.contains("\nPure English line.\n"));
+        assert!(!vtt.contains("\u{2067}Pure English line."));
     }
 
     #[test]
