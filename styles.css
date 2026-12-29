@@ -2842,6 +2842,10 @@ html[data-display='tv'] .hud-icon-btn { width: 48px; height: 48px; min-width: 48
 
 /* Mobile responsive filter bar — no clipped dropdowns on 390px */
 @media (max-width: 619px) {
+  .catalog-grid, .library-grid, .search-results-grid {
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
+  }
   .catalog-filter-bar {
     flex-wrap: wrap;
     overflow-x: hidden;
