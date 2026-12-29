@@ -1,34 +1,34 @@
-/* ZOET — True AMOLED Cinema UI with GPU-Composited Sliding Capsule Indicators */
+/* ZOET — Neutral Obsidian Cinema UI with GPU-Composited Sliding Capsule Indicators */
 
 :root {
-  --bg-core: #000000;
-  --bg-surface: #0a0a0c;
-  --bg-elevated: #141418;
-  --bg-active: #1e1e24;
-  --bg-glass: rgba(8, 8, 10, 0.86);
-  --bg-dock: rgba(12, 12, 15, 0.90);
+  --bg-core: #050505;
+  --bg-surface: #0b0b0b;
+  --bg-elevated: #131313;
+  --bg-active: #222222;
+  --bg-glass: rgba(11, 11, 11, 0.92);
+  --bg-dock: rgba(14, 14, 14, 0.94);
 
-  --text-main: #f5f5f7;
-  --text-sub: #a1a1aa;
-  --text-dim: #71717a;
+  --text-main: #f2f2f0;
+  --text-sub: #9a9a9a;
+  --text-dim: #6e6e6e;
 
-  --accent: #ffffff;
-  --accent-ink: #09090b;
-  --accent-soft: rgba(255, 255, 255, 0.12);
-  --accent-border: rgba(255, 255, 255, 0.22);
+  --accent: #f2f2f0;
+  --accent-ink: #0a0a0a;
+  --accent-soft: rgba(242, 242, 240, 0.12);
+  --accent-border: rgba(242, 242, 240, 0.22);
 
-  --badge-dubbed: #e5c76b;
-  --badge-dubbed-bg: rgba(229, 199, 107, 0.14);
-  --badge-dubbed-border: rgba(229, 199, 107, 0.34);
+  --badge-dubbed: #e0b45b;
+  --badge-dubbed-bg: rgba(224, 180, 91, 0.14);
+  --badge-dubbed-border: rgba(224, 180, 91, 0.34);
 
-  --danger: #f87171;
-  --danger-bg: rgba(248, 113, 113, 0.12);
-  --danger-border: rgba(248, 113, 113, 0.30);
+  --danger: #f05b52;
+  --danger-bg: rgba(240, 91, 82, 0.12);
+  --danger-border: rgba(240, 91, 82, 0.30);
   --ok: #4ade80;
 
-  --line: rgba(255, 255, 255, 0.09);
-  --line-subtle: rgba(255, 255, 255, 0.07);
-  --line-hover: rgba(255, 255, 255, 0.20);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-subtle: rgba(255, 255, 255, 0.06);
+  --line-hover: rgba(255, 255, 255, 0.18);
 
   --radius-xs: 8px;
   --radius-sm: 12px;
@@ -53,7 +53,7 @@
 
 /* Reset & Base */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-core); color: var(--text-main); }
+html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg-core); color: var(--text-main); }
 html { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; color-scheme: dark; }
 body, button, input, select, textarea { font-family: 'Tajawal', system-ui, -apple-system, sans-serif; }
 body { font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
@@ -1024,10 +1024,12 @@ kbd {
 }
 .glass-dock-wrap::before {
   content: "";
-  position: fixed;
-  inset: auto 0 0;
-  height: calc(92px + var(--safe-bottom));
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.42) 55%, transparent 100%);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(-1 * var(--safe-bottom) - 16px);
+  height: calc(108px + var(--safe-bottom));
+  background: linear-gradient(to top, rgba(5, 5, 5, 0.96) 0%, rgba(5, 5, 5, 0.52) 55%, transparent 100%);
   pointer-events: none;
   z-index: -1;
 }
@@ -2655,29 +2657,33 @@ video::cue {
 /* Player Responsive Layouts */
 @media (max-width: 720px) {
   .desktop-only-ctrl { display: none !important; }
+  .glass-dock, .top-nav, .sheet-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
   .player-bar-top { padding: 8px 10px 18px; }
-  .hud-icon-btn { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+  .hud-icon-btn { width: 42px; height: 42px; min-width: 42px; min-height: 42px; }
   .hud-title-block h4 { font-size: 13.5px; }
   .hud-title-block span { font-size: 11px; }
-  .player-center-ctrl { gap: 20px; padding-bottom: 18px; }
-  .ctrl-circle { width: 40px; height: 40px; }
-  .ctrl-circle.primary { width: 48px; height: 48px; }
+  .player-center-ctrl { gap: 22px; padding-bottom: 18px; }
+  .ctrl-circle { width: 44px; height: 44px; }
+  .ctrl-circle.primary { width: 52px; height: 52px; }
   .seek-svg { width: 22px; height: 22px; }
-  .player-bar-bottom { padding: 14px 12px 6px; gap: 4px; }
-  .scrub-line { height: 3.5px; }
-  .dock-ctrl-btn { height: 34px; min-width: 34px; padding: 0 6px; }
+  .player-bar-bottom { padding: 14px 12px max(8px, var(--safe-bottom)); gap: 4px; }
+  .scrub-line { height: 4px; }
+  .dock-ctrl-btn { height: 40px; min-width: 40px; padding: 0 8px; }
   .dock-ctrl-label span { display: none; }
   .player-time-group { font-size: 11.5px; gap: 4px; margin-inline-start: 4px; }
   .skip-intro-pill {
-    min-height: 30px;
-    padding: 0 11px;
-    font-size: 11px;
+    min-height: 36px;
+    padding: 0 13px;
+    font-size: 11.5px;
     right: 10px;
-    bottom: 58px;
+    bottom: 66px;
   }
-  .auto-next-toast { bottom: 60px; right: 10px; }
+  .auto-next-toast { bottom: 68px; right: 10px; }
   .player-screen:has(.player-bar-bottom.hud-hidden) .skip-intro-pill,
-  .player-screen:has(.player-bar-bottom.hud-hidden) .auto-next-toast { bottom: 14px; }
+  .player-screen:has(.player-bar-bottom.hud-hidden) .auto-next-toast { bottom: max(14px, var(--safe-bottom)); }
 }
 
 @media (min-width: 721px) {
@@ -2838,7 +2844,7 @@ html[data-display='tv'] .hud-icon-btn { width: 48px; height: 48px; min-width: 48
 @media (max-width: 619px) {
   .catalog-filter-bar {
     flex-wrap: wrap;
-    overflow-x: visible;
+    overflow-x: hidden;
     gap: 8px;
     direction: rtl;
   }
