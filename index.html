@@ -20,18 +20,19 @@
   <meta property="og:url" content="https://xrtm8.github.io/ZOET-Web/">
   <meta property="og:image" content="https://xrtm8.github.io/ZOET-Web/icons/icon-512.png">
   <meta name="twitter:card" content="summary">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="ZOET">
   <title>ZOET</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon-192.png?v=4.3.2">
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.3.2">
+  <link rel="icon" href="icons/icon-192.png?v=4.4.0">
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.4.0">
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/tajawal-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=4.3.2">
-  <script src="web-gateway.js?v=4.3.2"></script>
+  <link rel="stylesheet" href="styles.css?v=4.4.0">
+  <script src="web-gateway.js?v=4.4.0"></script>
 </head>
 <body>
 <a class="skip-link" href="#contentCanvas">تخطي إلى المحتوى</a>
@@ -164,7 +165,7 @@
         <div class="settings-header">
           <div class="settings-header-line">
             <h2>الإعدادات</h2>
-            <span class="version-pill" id="installedVersionText" dir="ltr">v4.3.2</span>
+            <span class="version-pill" id="installedVersionText" dir="ltr">v4.4.0</span>
           </div>
           <p class="settings-desc">تخصيص المشغل والترجمة وإدارة بياناتك المحلية.</p>
         </div>
@@ -584,8 +585,8 @@
 </div>
 <script src="vendor/hls/hls.min.js" defer></script>
 <script type="module">
-import init from './wasm/otium_ui.js?v=4.3.2';
-init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.3.2' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
+import init from './wasm/otium_ui.js?v=4.4.0';
+init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.4.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
 </script>
 </body>
 </html>
