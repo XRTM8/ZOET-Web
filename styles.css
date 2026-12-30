@@ -17,11 +17,11 @@
   --accent-soft: rgba(242, 242, 240, 0.12);
   --accent-border: rgba(242, 242, 240, 0.22);
 
-  --patina: #5fa69b;
-  --jade: #a8bfb8;
-  --badge-dubbed: #a8bfb8;
-  --badge-dubbed-bg: rgba(95, 166, 155, 0.14);
-  --badge-dubbed-border: rgba(95, 166, 155, 0.34);
+  --patina: #f2f2f0;
+  --jade: #c4c4c0;
+  --badge-dubbed: #f2f2f0;
+  --badge-dubbed-bg: rgba(242, 242, 240, 0.12);
+  --badge-dubbed-border: rgba(242, 242, 240, 0.28);
 
   --danger: #f05b52;
   --danger-bg: rgba(240, 91, 82, 0.12);
@@ -582,7 +582,7 @@ kbd {
   color: var(--text-main);
 }
 .filter-select option:checked {
-  background: #5fa69b;
+  background: #f2f2f0;
   color: #0a0a0a;
 }
 
@@ -643,7 +643,7 @@ kbd {
 .continue-copy strong {
   font-size: 11px;
   font-weight: 600;
-  color: rgba(168, 191, 184, 0.92);
+  color: rgba(196, 196, 192, 0.92);
 }
 .continue-copy small {
   font-size: 13.5px;
@@ -677,7 +677,7 @@ kbd {
 .continue-progress > span {
   display: block;
   height: 100%;
-  background: #5fa69b;
+  background: #f2f2f0;
   transform-origin: left center;
   transition: transform 320ms var(--ease-out);
 }
@@ -1485,7 +1485,7 @@ html[data-display='tv'] .glass-dock-wrap::before {
 .search-chip .search-chip-ico {
   width: 14px;
   height: 14px;
-  color: rgba(168, 191, 184, 0.28);
+  color: rgba(196, 196, 192, 0.28);
   flex-shrink: 0;
 }
 .search-chip:hover { background: var(--bg-elevated); border-color: var(--line-hover); }
