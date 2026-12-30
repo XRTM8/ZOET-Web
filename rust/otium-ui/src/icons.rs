@@ -47,3 +47,28 @@ pub const CAMERA: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" s
 pub const FAST_FORWARD: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>"#;
 
 pub const EXTERNAL_LINK: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>"#;
+
+#[allow(dead_code)]
+pub const CHEVRON_DOWN: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>"#;
+
+pub const ARROW_BACK_RTL: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>"#;
+
+#[allow(dead_code)]
+pub const SORT_SWAP: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></svg>"#;
+
+pub const HISTORY: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>"#;
+
+pub const TRASH: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8c0-.44.36-.8.8-.8h3.4c.44 0 .8.36.8.8V7"/><path d="M6.8 7l.9 11.4A1.8 1.8 0 0 0 9.5 20h5a1.8 1.8 0 0 0 1.8-1.6L17.2 7"/></svg>"#;
+
+pub const BOOKMARK_ADD: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.25A2.25 2.25 0 0 1 8.75 2h6.5a2.25 2.25 0 0 1 2.25 2.25v17.25l-5.5-3.6-5.5 3.6V4.25Z"/><path d="M12 7.5v5M9.5 10h5"/></svg>"#;
+
+pub const BOOKMARK_REMOVE: &str = r#"<svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4.25A2.25 2.25 0 0 1 8.75 2h6.5a2.25 2.25 0 0 1 2.25 2.25v17.25l-5.5-3.6-5.5 3.6V4.25Z"/><path d="M9.5 10h5"/></svg>"#;
+
+pub const CLOUD_OFF: &str = r#"<svg class="z-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l20 20"/><path d="M5.78 5.78A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.19"/><path d="M21.5 15.2A4.5 4.5 0 0 0 18 10h-1.26A8 8 0 0 0 9 4.5"/></svg>"#;
+
+pub const SEARCH_OFF: &str = r#"<svg class="z-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/><path d="m8.5 8.5 5 5M13.5 8.5l-5 5"/></svg>"#;
+
+pub const EMPTY_HISTORY: &str = r#"<svg class="z-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>"#;
+
+#[allow(dead_code)]
+pub const EMPTY_VIDEO: &str = r#"<svg class="z-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9.5 5 2.5-5 2.5v-5Z"/></svg>"#;

@@ -26,13 +26,13 @@
   <meta name="apple-mobile-web-app-title" content="ZOET">
   <title>ZOET</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon-192.png?v=4.8.0">
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.8.0">
+  <link rel="icon" href="icons/icon-192.png?v=4.9.0">
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.9.0">
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/tajawal-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=4.8.0">
-  <script src="web-gateway.js?v=4.8.0"></script>
+  <link rel="stylesheet" href="styles.css?v=4.9.0">
+  <script src="web-gateway.js?v=4.9.0"></script>
 </head>
 <body>
 <a class="skip-link" href="#contentCanvas">تخطي إلى المحتوى</a>
@@ -49,14 +49,20 @@
         <button type="button" id="tabMovies" role="tab" aria-selected="false">الأفلام</button>
       </nav>
 
-      <select class="filter-select mobile-sort-select" id="mobileSortSelect" aria-label="الترتيب">
-        <option value="desc">الأحدث</option>
-        <option value="r_desc">الأحدث إصداراً</option>
-        <option value="views_desc">الأكثر مشاهدة</option>
-        <option value="stars_desc">الأعلى تقييماً</option>
-        <option value="r_asc">الأقدم</option>
-        <option value="title_asc">أبجدياً</option>
-      </select>
+      <div class="sort-dropdown-wrap" id="mobileSortWrap">
+        <button type="button" class="sort-trigger-btn" id="mobileSortTrigger" aria-haspopup="listbox" aria-expanded="false" aria-label="الترتيب">
+          <span id="mobileSortLabel">الأحدث</span>
+          <svg class="z-ico sort-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="sort-popover hidden" id="mobileSortMenu" role="listbox" aria-label="ترتيب الأعمال">
+          <button type="button" class="sort-option active" role="option" aria-selected="true" data-sort-option="desc"><span>الأحدث</span><svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5"/></svg></button>
+          <button type="button" class="sort-option" role="option" aria-selected="false" data-sort-option="r_desc"><span>الإصدار</span><svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5"/></svg></button>
+          <button type="button" class="sort-option" role="option" aria-selected="false" data-sort-option="views_desc"><span>الأكثر مشاهدة</span><svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5"/></svg></button>
+          <button type="button" class="sort-option" role="option" aria-selected="false" data-sort-option="stars_desc"><span>الأعلى تقييماً</span><svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5"/></svg></button>
+          <button type="button" class="sort-option" role="option" aria-selected="false" data-sort-option="r_asc"><span>الأقدم</span><svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5"/></svg></button>
+          <button type="button" class="sort-option" role="option" aria-selected="false" data-sort-option="title_asc"><span>أبجدياً</span><svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7.5"/></svg></button>
+        </div>
+      </div>
 
       <nav class="tv-rail-nav" id="tvNavActions" aria-label="أدوات التلفزيون">
         <button type="button" class="tv-nav-btn" id="tvLibraryBtn" aria-pressed="false">
@@ -150,22 +156,31 @@
       </div>
     </section>
 
-    <!-- Pure Library View (Watch History + Favorites) -->
+    <!-- Pure Library View (Favorites + Watch History) -->
     <section class="feed-section library-wrap hidden" id="libraryView" aria-label="المكتبة">
       <div class="library-header-row">
-        <div class="segmented-control pill-group" data-pill-group="library" role="tablist" aria-label="أقسام المكتبة">
-          <span class="pill-indicator" aria-hidden="true"></span>
-          <button type="button" class="segment-btn active" data-library="hist" role="tab" aria-selected="true">السجل</button>
-          <button type="button" class="segment-btn" data-library="favs" role="tab" aria-selected="false">المفضلة</button>
-        </div>
         <div class="library-header-actions">
           <button type="button" class="library-settings-btn" id="openSettingsBtn" aria-label="الإعدادات" title="الإعدادات">
             <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           </button>
         </div>
+        <div class="segmented-control pill-group" data-pill-group="library" role="tablist" aria-label="أقسام المكتبة">
+          <span class="pill-indicator" aria-hidden="true"></span>
+          <button type="button" class="segment-btn active" data-library="favs" role="tab" aria-selected="true">المفضلة</button>
+          <button type="button" class="segment-btn" data-library="hist" role="tab" aria-selected="false">السجل</button>
+        </div>
+      </div>
+      <div class="library-filter-row hidden" id="libraryFilterWrap">
+        <div class="filter-pill-group tonal-group pill-group" data-pill-group="library-filter" role="group" aria-label="نوع المحتوى">
+          <span class="pill-indicator" aria-hidden="true"></span>
+          <button type="button" class="filter-pill active" data-library-filter="all" aria-pressed="true">الكل</button>
+          <button type="button" class="filter-pill" data-library-filter="series" aria-pressed="false">مسلسلات</button>
+          <button type="button" class="filter-pill" data-library-filter="movie" aria-pressed="false">أفلام</button>
+        </div>
+        <button type="button" class="library-clear-btn hidden" id="clearHistoryBtn">مسح السجل</button>
       </div>
       <div class="library-history-bar hidden" id="libraryHistoryBar">
-        <button type="button" class="library-clear-btn" id="clearHistoryBtn">مسح السجل</button>
+        <button type="button" class="library-clear-btn" id="clearHistoryBtnSolo">مسح السجل</button>
       </div>
       <div class="media-grid" id="libraryGrid"></div>
     </section>
@@ -175,25 +190,30 @@
       <div class="settings-shell">
         <div class="settings-header">
           <div class="settings-header-line">
-            <h2>الإعدادات</h2>
-            <span class="version-pill" id="installedVersionText" dir="ltr">v4.8.0</span>
+            <div class="settings-title-group">
+              <button type="button" class="settings-back-btn" id="settingsBackBtn" aria-label="رجوع">
+                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </button>
+              <h2>الإعدادات</h2>
+            </div>
+            <span class="version-pill" id="installedVersionText" dir="ltr">v4.9.0</span>
           </div>
-          <p class="settings-desc">تخصيص المشغل والترجمة وإدارة بياناتك المحلية.</p>
+          <p class="settings-desc">تخصيص المشغل والترجمة وإدارة بياناتك المحلية</p>
         </div>
 
         <div class="settings-section-label">العرض</div>
         <div class="settings-group">
-          <div class="settings-row settings-row-control">
+          <div class="settings-row settings-row-stacked">
             <div class="settings-row-info">
               <div>
                 <h3>وضع الواجهة</h3>
-                <p class="settings-row-sub">تكييف حجم العناصر للتصفح العادي أو شاشة التلفاز.</p>
+                <p class="settings-row-sub">تكييف حجم العناصر للتصفح العادي أو شاشة التلفاز</p>
               </div>
             </div>
-            <div class="display-pill-group pill-group" data-pill-group="display-mode" role="group" aria-label="وضع الواجهة">
+            <div class="settings-capsule pill-group" data-pill-group="display-mode" role="group" aria-label="وضع الواجهة">
               <span class="pill-indicator" aria-hidden="true"></span>
               <button type="button" class="filter-pill" data-pref-display="auto" aria-pressed="true">تلقائي</button>
-              <button type="button" class="filter-pill" data-pref-display="desktop" aria-pressed="false">مكتب</button>
+              <button type="button" class="filter-pill" data-pref-display="desktop" aria-pressed="false">حاسوب</button>
               <button type="button" class="filter-pill" data-pref-display="tv" aria-pressed="false">تلفاز</button>
             </div>
           </div>
@@ -201,14 +221,14 @@
 
         <div class="settings-section-label">المشغل والترجمة</div>
         <div class="settings-group">
-          <div class="settings-row settings-row-control settings-row-quality">
+          <div class="settings-row settings-row-stacked">
             <div class="settings-row-info">
               <div>
-                <h3>الجودة الافتراضية</h3>
-                <p class="settings-row-sub">تُختار تلقائياً عند توفرها لكل فيلم أو حلقة.</p>
+                <h3>الجودة المفضلة</h3>
+                <p class="settings-row-sub">تُختار تلقائياً عند توفرها لكل فيلم أو حلقة</p>
               </div>
             </div>
-            <div class="quality-pill-group pill-group" id="prefQualityPills" data-pill-group="pref-quality" role="group" aria-label="الجودة الافتراضية">
+            <div class="settings-capsule quality-capsule pill-group" id="prefQualityPills" data-pill-group="pref-quality" role="group" aria-label="الجودة المفضلة">
               <span class="pill-indicator" aria-hidden="true"></span>
               <button type="button" class="filter-pill" data-pref-quality="auto" aria-pressed="true">تلقائي</button>
               <button type="button" class="filter-pill" data-pref-quality="1080p" aria-pressed="false" dir="ltr">1080p</button>
@@ -217,118 +237,115 @@
               <button type="button" class="filter-pill" data-pref-quality="360p" aria-pressed="false" dir="ltr">360p</button>
             </div>
           </div>
-          <label class="settings-row settings-row-control" for="prefSubSizeSelect">
+          <div class="settings-row settings-row-stacked">
             <div class="settings-row-info">
               <div>
                 <h3>حجم خط الترجمة</h3>
-                <p class="settings-row-sub">يُطبّق مباشرة على المشغل.</p>
+                <p class="settings-row-sub">يُطبّق مباشرة على المشغل</p>
               </div>
             </div>
-            <select class="filter-select settings-select" id="prefSubSizeSelect">
-              <option value="small">صغير</option>
-              <option value="medium">متوسط</option>
-              <option value="large">كبير</option>
-            </select>
-          </label>
-          <label class="settings-row settings-row-control" for="prefSubColorSelect">
+            <div class="settings-capsule pill-group" data-pill-group="pref-sub-size" role="group" aria-label="حجم خط الترجمة">
+              <span class="pill-indicator" aria-hidden="true"></span>
+              <button type="button" class="filter-pill" data-pref-sub-size="small" aria-pressed="false">صغير</button>
+              <button type="button" class="filter-pill" data-pref-sub-size="medium" aria-pressed="true">متوسط</button>
+              <button type="button" class="filter-pill" data-pref-sub-size="large" aria-pressed="false">كبير</button>
+            </div>
+          </div>
+          <div class="settings-row settings-row-stacked">
             <div class="settings-row-info">
               <div>
                 <h3>لون خط الترجمة</h3>
-                <p class="settings-row-sub">اختر اللون الأوضح لك أثناء المشاهدة.</p>
+                <p class="settings-row-sub">اختر اللون الأوضح لك أثناء المشاهدة</p>
               </div>
             </div>
-            <select class="filter-select settings-select" id="prefSubColorSelect">
-              <option value="yellow">أصفر</option>
-              <option value="white">أبيض</option>
-              <option value="cyan">سماوي</option>
-              <option value="green">أخضر</option>
-              <option value="amber">كهرماني</option>
-            </select>
-          </label>
-          <label class="settings-row settings-row-control" for="prefFitSelect">
+            <div class="settings-color-row" role="group" aria-label="لون خط الترجمة">
+              <button type="button" class="sub-color-pill" data-pref-sub-color="yellow" aria-pressed="true"><span class="color-dot" style="background:#ffd700"></span><span>أصفر</span></button>
+              <button type="button" class="sub-color-pill" data-pref-sub-color="white" aria-pressed="false"><span class="color-dot" style="background:#ffffff"></span><span>أبيض</span></button>
+              <button type="button" class="sub-color-pill" data-pref-sub-color="cyan" aria-pressed="false"><span class="color-dot" style="background:#38bdf8"></span><span>سماوي</span></button>
+              <button type="button" class="sub-color-pill" data-pref-sub-color="green" aria-pressed="false"><span class="color-dot" style="background:#39ff14"></span><span>أخضر</span></button>
+              <button type="button" class="sub-color-pill" data-pref-sub-color="amber" aria-pressed="false"><span class="color-dot" style="background:#ffbf00"></span><span>كهرماني</span></button>
+            </div>
+          </div>
+          <div class="settings-row settings-row-stacked">
             <div class="settings-row-info">
               <div>
                 <h3>أبعاد الفيديو</h3>
-                <p class="settings-row-sub">إظهار كامل الإطار أو ملء الشاشة.</p>
+                <p class="settings-row-sub">إظهار كامل الإطار أو ملء الشاشة</p>
               </div>
             </div>
-            <select class="filter-select settings-select" id="prefFitSelect">
-              <option value="contain">ملاءمة</option>
-              <option value="cover">ملء الشاشة</option>
-              <option value="fill">تمديد</option>
-            </select>
-          </label>
+            <div class="settings-capsule pill-group" data-pill-group="pref-fit" role="group" aria-label="أبعاد الفيديو">
+              <span class="pill-indicator" aria-hidden="true"></span>
+              <button type="button" class="filter-pill" data-pref-fit="contain" aria-pressed="true">ملاءمة</button>
+              <button type="button" class="filter-pill" data-pref-fit="cover" aria-pressed="false">ملء</button>
+              <button type="button" class="filter-pill" data-pref-fit="fill" aria-pressed="false">تمديد</button>
+            </div>
+          </div>
         </div>
 
-        <div class="settings-section-label">البيانات والنسخ الاحتياطي</div>
+        <div class="settings-section-label">البيانات والصيانة</div>
         <div class="settings-group">
           <button type="button" class="settings-row settings-row-btn" id="backupDataBtn">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5 20 8l-3.5 3.5M4 8h16"/><path d="M7.5 19.5 4 16l3.5-3.5M20 16H4"/></svg>
-              </span>
-              <div>
-                <h3>تصدير واستيراد البيانات</h3>
-                <p class="settings-row-sub">نسخ السجل والمفضلة أو استعادتها على جهاز آخر بدون حساب.</p>
-              </div>
+            <span class="settings-icon-flat" aria-hidden="true">
+              <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5 20 8l-3.5 3.5M4 8h16"/><path d="M7.5 19.5 4 16l3.5-3.5M20 16H4"/></svg>
+            </span>
+            <div class="settings-row-text">
+              <h3>تصدير واستيراد البيانات</h3>
+              <p class="settings-row-sub">نسخ السجل والمفضلة أو استعادتها بدون حساب</p>
+            </div>
+            <svg class="settings-chevron z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+
+          <button type="button" class="settings-row settings-row-btn" id="clearCacheBtn">
+            <span class="settings-icon-flat" aria-hidden="true">
+              <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.6-.6-.6-1.5 0-2.1l10-10c.6-.6 1.5-.6 2.1 0l5 5c.6.6.6 1.5 0 2.1L12 19"/><path d="M8.5 8.5 15.5 15.5"/></svg>
+            </span>
+            <div class="settings-row-text">
+              <h3>تنظيف الكاش</h3>
+              <p class="settings-row-sub">تحرير الملفات المؤقتة لتحديث المحتوى</p>
             </div>
             <svg class="settings-chevron z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
           </button>
 
           <button type="button" class="settings-row settings-row-btn" id="settingsClearHistoryBtn">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8c0-.44.36-.8.8-.8h3.4c.44 0 .8.36.8.8V7"/><path d="M6.8 7l.9 11.4A1.8 1.8 0 0 0 9.5 20h5a1.8 1.8 0 0 0 1.8-1.6L17.2 7"/></svg>
-              </span>
-              <div>
-                <h3>مسح سجل المشاهدة</h3>
-                <p class="settings-row-sub">إزالة قائمة الحلقات والأفلام المشاهدة من هذا الجهاز.</p>
-              </div>
+            <span class="settings-icon-flat is-danger" aria-hidden="true">
+              <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8c0-.44.36-.8.8-.8h3.4c.44 0 .8.36.8.8V7"/><path d="M6.8 7l.9 11.4A1.8 1.8 0 0 0 9.5 20h5a1.8 1.8 0 0 0 1.8-1.6L17.2 7"/></svg>
+            </span>
+            <div class="settings-row-text">
+              <h3 class="is-danger">مسح سجل المشاهدة</h3>
+              <p class="settings-row-sub">حذف جميع العناصر من متابعة المشاهدة والسجل</p>
             </div>
-            <span class="settings-danger-tag">مسح</span>
           </button>
 
           <button type="button" class="settings-row settings-row-btn" id="settingsClearFavsBtn">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.3s-7.2-4.55-9.2-8.7A5.3 5.3 0 0 1 12 6.6a5.3 5.3 0 0 1 9.2 5c-2 4.15-9.2 8.7-9.2 8.7Z"/></svg>
-              </span>
-              <div>
-                <h3>مسح المفضلة</h3>
-                <p class="settings-row-sub">إزالة كل الأفلام والمسلسلات المحفوظة في المفضلة.</p>
-              </div>
+            <span class="settings-icon-flat is-danger" aria-hidden="true">
+              <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.3s-7.2-4.55-9.2-8.7A5.3 5.3 0 0 1 12 6.6a5.3 5.3 0 0 1 9.2 5c-2 4.15-9.2 8.7-9.2 8.7Z"/></svg>
+            </span>
+            <div class="settings-row-text">
+              <h3 class="is-danger">مسح المفضلة</h3>
+              <p class="settings-row-sub">إزالة كل الأفلام والمسلسلات المحفوظة</p>
             </div>
-            <span class="settings-danger-tag">مسح</span>
           </button>
         </div>
 
-        <div class="settings-section-label">تطبيقات الأندرويد والتلفاز</div>
+        <div class="settings-section-label">التطبيقات والتحكم</div>
         <div class="settings-group">
           <a class="settings-row settings-row-btn" href="./dl">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-              </span>
-              <div>
-                <h3>تحميل تطبيق الأندرويد أو التلفاز</h3>
-                <p class="settings-row-sub">نسخة الهاتف (ZOETX) أو التلفاز (ZOET TV).</p>
-              </div>
+            <span class="settings-icon-flat" aria-hidden="true">
+              <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            </span>
+            <div class="settings-row-text">
+              <h3>تحميل تطبيق الأندرويد أو التلفاز</h3>
+              <p class="settings-row-sub">نسخة الهاتف (ZOETX) أو التلفاز (ZOET TV)</p>
             </div>
             <svg class="settings-chevron z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
           </a>
-        </div>
-
-        <div class="settings-section-label">التحكم</div>
-        <div class="settings-group">
           <button type="button" class="settings-row settings-row-btn" id="controlsHelpBtn">
-            <div class="settings-row-info">
-              <span class="settings-row-ico" aria-hidden="true">
-                <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M7 14h10"/></svg>
-              </span>
-              <div>
-                <h3>اختصارات التحكم</h3>
-                <p class="settings-row-sub">لوحة المفاتيح ويد التحكم والإيماءات.</p>
-              </div>
+            <span class="settings-icon-flat" aria-hidden="true">
+              <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M7 14h10"/></svg>
+            </span>
+            <div class="settings-row-text">
+              <h3>اختصارات التحكم</h3>
+              <p class="settings-row-sub">لوحة المفاتيح ويد التحكم والإيماءات</p>
             </div>
             <kbd class="settings-kbd" dir="ltr">?</kbd>
           </button>
@@ -369,34 +386,43 @@
   <section class="search-modal hidden" id="searchOverlay" role="dialog" aria-modal="true" aria-label="البحث">
     <div class="search-topbar">
       <button type="button" class="btn-back" id="closeSearchOverlay" aria-label="رجوع">
-        <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
       </button>
       <div class="search-bar-wrap">
-        <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input type="search" id="overlaySearchInput" placeholder="ابحث عن فيلم أو مسلسل (عربي أو إنجليزي)" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="ابحث في المصادر">
+        <input type="search" id="overlaySearchInput" placeholder="ابحث عن فيلم أو مسلسل…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="ابحث في المصادر">
         <button class="search-clear-btn hidden" id="clearSearchBtn" type="button" aria-label="مسح البحث">
           <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
+        <svg class="search-bar-ico z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       </div>
     </div>
-    <div class="search-controls-bar" id="searchControlsBar">
-      <div class="search-filter-pills pill-group" id="searchTypeFilters" data-pill-group="search-kind" role="group" aria-label="تصفية النتائج">
+    <div class="search-controls-bar hidden" id="searchControlsBar">
+      <div class="search-filter-pills tonal-group pill-group" id="searchTypeFilters" data-pill-group="search-kind" role="group" aria-label="تصفية النتائج">
         <span class="pill-indicator" aria-hidden="true"></span>
         <button class="search-filter-pill active" type="button" data-search-kind="all" aria-pressed="true">الكل</button>
-        <button class="search-filter-pill" type="button" data-search-kind="movie" aria-pressed="false">أفلام</button>
         <button class="search-filter-pill" type="button" data-search-kind="series" aria-pressed="false">مسلسلات</button>
+        <button class="search-filter-pill" type="button" data-search-kind="movie" aria-pressed="false">أفلام</button>
       </div>
       <p class="search-source-status" id="searchSourceStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div class="search-category-header hidden" id="searchCategoryHeader">
+      <div class="search-category-title-wrap">
+        <button type="button" class="btn-back" id="clearSearchCategoryBtn" aria-label="رجوع للفئات">
+          <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </button>
+        <h3 id="searchCategoryTitle">الفئة</h3>
+      </div>
+      <div class="search-cat-kind-toggle pill-group" data-pill-group="search-cat-kind" role="tablist" aria-label="نوع الأعمال">
+        <span class="pill-indicator" aria-hidden="true"></span>
+        <button type="button" class="filter-pill active" data-search-cat-kind="series" role="tab" aria-selected="true">مسلسلات</button>
+        <button type="button" class="filter-pill" data-search-cat-kind="movies" role="tab" aria-selected="false">أفلام</button>
+      </div>
     </div>
     <div class="search-scroll-area" id="searchScrollArea">
       <div class="search-zero-state" id="searchInitialState">
         <div class="search-discovery-wrap">
           <div class="search-recent-section hidden" id="searchRecentWrap">
-            <div class="search-section-head">
-              <h3>عمليات البحث الأخيرة</h3>
-              <button class="search-clear-hist-btn" id="clearRecentSearchesBtn" type="button" data-action="clear-search-history">مسح</button>
-            </div>
-            <div class="search-chip-row" id="searchRecentList"></div>
+            <div class="search-chip-row search-recent-scroll" id="searchRecentList"></div>
           </div>
           <div class="search-recent-section" id="searchCategoriesWrap">
             <div class="search-section-head">
@@ -404,21 +430,12 @@
             </div>
             <div class="search-category-grid" id="searchCategoryGrid"></div>
           </div>
-          <div class="search-recent-section" id="searchQuickWrap">
-            <div class="search-section-head">
-              <h3>اقتراحات سريعة</h3>
-            </div>
-            <div class="search-chip-row" id="searchQuickList"></div>
-          </div>
-          <div class="search-empty-hint">
-            <p>ابحث بالعربية أو الإنجليزية — تتم مطابقة العنوان وتهجئة الأسماء تلقائياً.</p>
-          </div>
         </div>
       </div>
       <div class="search-recovery-card hidden" id="searchRecoveryCard"></div>
       <div class="media-grid hidden" id="searchGrid"></div>
       <div class="catalogue-pagination">
-        <button type="button" class="load-more-btn hidden" id="loadMoreSearchBtn">المزيد من النتائج</button>
+        <button type="button" class="load-more-btn hidden" id="loadMoreSearchBtn">عرض المزيد</button>
       </div>
     </div>
   </section>
@@ -598,13 +615,28 @@
     </div>
   </div>
 
+  <button type="button" class="scroll-top-fab hidden" id="scrollTopBtn" aria-label="العودة للأعلى">
+    <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+  </button>
+
+  <div class="confirm-scrim hidden" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
+    <div class="confirm-card">
+      <h3 id="confirmTitle">تأكيد</h3>
+      <p id="confirmDesc"></p>
+      <div class="confirm-actions">
+        <button type="button" class="confirm-cancel-btn" id="confirmCancelBtn">إلغاء</button>
+        <button type="button" class="confirm-danger-btn" id="confirmOkBtn">حذف</button>
+      </div>
+    </div>
+  </div>
+
   <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden">
   <p class="app-toast hidden" id="appToast" role="status" aria-live="polite"></p>
 </div>
 <script src="vendor/hls/hls.min.js" defer></script>
 <script type="module">
-import init from './wasm/otium_ui.js?v=4.8.0';
-init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.8.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
+import init from './wasm/otium_ui.js?v=4.9.0';
+init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.9.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
 </script>
 </body>
 </html>

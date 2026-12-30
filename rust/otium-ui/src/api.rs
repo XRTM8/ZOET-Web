@@ -562,6 +562,15 @@ pub async fn call_with_signal(
             }
             Ok(json!({ "categories": cats }))
         }
+        "/api/similar" => {
+            let id = url
+                .strip_prefix("cinemana:")
+                .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
+                .ok_or_else(|| "مرجع سينمانا غير صالح".to_owned())?;
+            let data = cinemana_request(&format!("relatedVideos/id/{id}"), signal).await?;
+            let items: Vec<Value> = rows(&data).iter().map(card).take(14).collect();
+            Ok(json!({ "items": items }))
+        }
         "/api/thumbnails" => {
             let id = parameter(params, "id");
             if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {

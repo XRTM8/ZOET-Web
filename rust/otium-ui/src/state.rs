@@ -37,14 +37,19 @@ pub struct State {
     pub last_catalog_view: String,
     pub main: Listing,
     pub search: Listing,
+    pub category_listing: Listing,
+    pub selected_category: Option<Value>,
+    pub category_kind: String, // "series" or "movies"
     pub series: Vec<Value>,
     pub context: Value,
+    pub detail_stack: Vec<String>,
     pub history: Vec<Value>,
     pub favorites: Vec<Value>,
     pub recent_searches: Vec<String>,
     pub categories: Vec<Value>,
     pub edition_cache: HashMap<String, Option<String>>,
     pub search_kind: String,
+    pub library_filter: String, // "all", "series", "movie"
     pub filter: CatalogFilter,
     pub sheet_generation: u64,
     pub sheet_abort: Option<AbortController>,
@@ -56,6 +61,7 @@ pub struct State {
     pub preferred_season: Option<String>,
     pub focus_memory: HashMap<String, String>,
     pub ep_sort_desc: bool,
+    pub confirm_action: Option<String>,
 }
 
 impl Default for State {
@@ -65,14 +71,19 @@ impl Default for State {
             last_catalog_view: "series".into(),
             main: Listing::default(),
             search: Listing::default(),
+            category_listing: Listing::default(),
+            selected_category: None,
+            category_kind: "series".into(),
             series: vec![],
             context: Value::Null,
+            detail_stack: vec![],
             history: read_records("krmzi_hist"),
             favorites: read_records("krmzi_favs"),
             recent_searches: read_string_list("zoet_recent_searches"),
             categories: vec![],
             edition_cache: HashMap::new(),
             search_kind: "all".into(),
+            library_filter: "all".into(),
             filter: CatalogFilter {
                 edition: "all".into(),
                 genre: "all".into(),
@@ -83,11 +94,12 @@ impl Default for State {
             sheet_origin: None,
             search_timer: None,
             history_saved: 0.,
-            library_mode: "hist".into(),
+            library_mode: "favs".into(),
             cinemana_available: None,
             preferred_season: None,
             focus_memory: HashMap::new(),
             ep_sort_desc: false,
+            confirm_action: None,
         }
     }
 }

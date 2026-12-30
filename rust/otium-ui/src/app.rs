@@ -81,10 +81,13 @@ pub fn close_sheet() {
     let origin = STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.sheet_generation += 1;
+        s.detail_stack.clear();
         if let Some(abort) = s.sheet_abort.take() {
             abort.abort();
         }
         show("sheetBackdrop", false);
+        class("sheetBackdrop", "is-detail-mode", false);
+        class("sheetBackdrop", "is-quick-mode", false);
         s.sheet_origin.take()
     });
     if let Some(origin) = origin.filter(|el| el.is_connected()) {
@@ -94,6 +97,139 @@ pub fn close_sheet() {
         let view = current_view();
         tv_nav::restore_view_focus(&view);
     }
+}
+
+fn pop_detail_or_close() {
+    let prev = STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        if st.detail_stack.len() > 1 {
+            st.detail_stack.pop();
+            st.detail_stack.last().cloned()
+        } else {
+            st.detail_stack.clear();
+            None
+        }
+    });
+    if let Some(prev_url) = prev {
+        open_series_internal(prev_url, false);
+    } else {
+        close_sheet();
+    }
+}
+
+fn open_confirm(action: &str, title: &str, desc: &str, ok_label: &str) {
+    STATE.with(|s| s.borrow_mut().confirm_action = Some(action.to_owned()));
+    text("confirmTitle", title);
+    text("confirmDesc", desc);
+    text("confirmOkBtn", ok_label);
+    show("confirmModal", true);
+    focus("confirmCancelBtn");
+}
+
+fn close_confirm() {
+    STATE.with(|s| s.borrow_mut().confirm_action = None);
+    show("confirmModal", false);
+}
+
+fn execute_confirm() {
+    let action = STATE.with(|s| s.borrow_mut().confirm_action.take());
+    show("confirmModal", false);
+    match action.as_deref() {
+        Some("clear-history") => {
+            STATE.with(|state| state.borrow_mut().history.clear());
+            store("krmzi_hist", "[]");
+            render_continue_strip();
+            render_library();
+            notify("تم مسح سجل المشاهدة");
+        }
+        Some("clear-favorites") => {
+            STATE.with(|state| state.borrow_mut().favorites.clear());
+            store("krmzi_favs", "[]");
+            render_library();
+            notify("تم مسح المفضلة");
+        }
+        _ => {}
+    }
+}
+
+fn open_quick_actions(item_url: &str, from_history: bool) {
+    let item_opt = STATE.with(|st| {
+        let s = st.borrow();
+        s.history
+            .iter()
+            .chain(s.favorites.iter())
+            .chain(s.series.iter())
+            .chain(s.main.pages.values().flat_map(|p| p.items.iter()))
+            .chain(s.search.pages.values().flat_map(|p| p.items.iter()))
+            .chain(s.category_listing.pages.values().flat_map(|p| p.items.iter()))
+            .find(|v| self::s(v, "url") == item_url || self::s(v, "seriesUrl") == item_url)
+            .cloned()
+    });
+    let Some(item) = item_opt else {
+        return;
+    };
+    let fav = is_favorite(&item);
+    let raw_title = s(&item, "seriesTitle");
+    let title = if !raw_title.is_empty() && s(&item, "type") != "series" {
+        catalogue::clean_series_title(&raw_title)
+    } else {
+        catalogue::clean_series_title(&s(&item, "title"))
+    };
+    let poster = ["poster", "thumbnail", "artwork", "imgObjUrl"]
+        .iter()
+        .map(|k| safe_url(&s(&item, k)))
+        .find(|v| !v.is_empty())
+        .unwrap_or_default();
+    let year = s(&item, "year");
+    let rating = s(&item, "rating");
+    let is_movie = s(&item, "mediaType") == "movie" || s(&item, "type") == "movie";
+    let mut meta_parts = Vec::new();
+    if !year.is_empty() {
+        meta_parts.push(year);
+    }
+    if !rating.is_empty() && rating != "0" && rating != "0.0" {
+        meta_parts.push(format!("★ {rating}"));
+    }
+    meta_parts.push(if is_movie { "فيلم".into() } else { "مسلسل".into() });
+    let fav_label = if fav { "إزالة من المفضلة" } else { "إضافة إلى المفضلة" };
+    let fav_ico = if fav { icons::BOOKMARK_REMOVE } else { icons::BOOKMARK_ADD };
+    let fav_cls = if fav { "qa-pill" } else { "qa-pill qa-pill-primary" };
+    let remove_hist_html = if from_history {
+        format!(
+            "<button type=\"button\" class=\"qa-pill qa-pill-danger\" data-action=\"qa-remove-hist\" data-url=\"{}\">{}<span>إزالة من متابعة المشاهدة</span></button>",
+            esc(item_url),
+            icons::TRASH
+        )
+    } else {
+        String::new()
+    };
+    let poster_html = if !poster.is_empty() {
+        format!("<img src=\"{}\" alt=\"{}\" referrerpolicy=\"no-referrer\">", esc(&poster), esc(&title))
+    } else {
+        icons::FILM.into()
+    };
+    let is_ar = title.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+    let title_dir = if is_ar { "rtl" } else { "ltr" };
+    let markup = format!(
+        "<div class=\"qa-sheet\">\
+            <div class=\"qa-header\">\
+                <div class=\"qa-poster\">{poster_html}</div>\
+                <div class=\"qa-meta\">\
+                    <h4 dir=\"{title_dir}\">{}</h4>\
+                    <span class=\"qa-meta-pill\">{}</span>\
+                </div>\
+            </div>\
+            <div class=\"qa-divider\"></div>\
+            <button type=\"button\" class=\"{fav_cls}\" data-action=\"qa-toggle-fav\" data-url=\"{}\">{fav_ico}<span>{fav_label}</span></button>\
+            {remove_hist_html}\
+        </div>",
+        esc(&title),
+        esc(&meta_parts.join("  •  ")),
+        esc(item_url)
+    );
+    class("sheetBackdrop", "is-detail-mode", false);
+    class("sheetBackdrop", "is-quick-mode", true);
+    open_sheet("خيارات سريعة", &markup);
 }
 
 pub fn known_series() -> Vec<Value> {
@@ -188,6 +324,128 @@ fn format_clock(seconds: f64) -> String {
     }
 }
 
+fn sort_label_for(code: &str) -> &'static str {
+    match code {
+        "r_desc" => "الإصدار",
+        "views_desc" => "الأكثر مشاهدة",
+        "stars_desc" => "الأعلى تقييماً",
+        "r_asc" => "الأقدم",
+        "title_asc" => "أبجدياً",
+        _ => "الأحدث",
+    }
+}
+
+fn sync_sort_dropdown_ui(sort_code: &str) {
+    text("mobileSortLabel", sort_label_for(sort_code));
+    if let Ok(opts) = document().query_selector_all("[data-sort-option]") {
+        for i in 0..opts.length() {
+            if let Some(opt) = opts.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                let active = opt.get_attribute("data-sort-option").as_deref() == Some(sort_code);
+                let _ = opt.class_list().toggle_with_force("active", active);
+                let _ = opt.set_attribute("aria-selected", &active.to_string());
+            }
+        }
+    }
+}
+
+fn close_sort_menu() {
+    show("mobileSortMenu", false);
+    if let Some(btn) = try_el("mobileSortTrigger") {
+        let _ = btn.set_attribute("aria-expanded", "false");
+    }
+}
+
+fn toggle_sort_menu() {
+    let currently_hidden = is_hidden("mobileSortMenu");
+    show("mobileSortMenu", currently_hidden);
+    if let Some(btn) = try_el("mobileSortTrigger") {
+        let _ = btn.set_attribute("aria-expanded", &currently_hidden.to_string());
+    }
+}
+
+fn render_continue_pill(item: &Value, is_multi: bool) -> Option<String> {
+    let url = s(item, "url");
+    if url.is_empty() || !safe_media_ref(&url) {
+        return None;
+    }
+    let raw_title = s(item, "title");
+    let series_title = s(item, "seriesTitle");
+    let ep_num = s(item, "episodeNum");
+    let is_movie = s(item, "mediaType") == "movie" || s(item, "type") == "movie";
+    let display_title = if !series_title.is_empty() && !is_movie {
+        catalogue::clean_series_title(&series_title)
+    } else {
+        catalogue::clean_series_title(&raw_title)
+    };
+    let label_line = if !is_movie && !ep_num.is_empty() {
+        format!("المتابعة · ح {}", esc(&ep_num))
+    } else {
+        "متابعة المشاهدة".to_owned()
+    };
+    let t = item["currentTime"].as_f64().unwrap_or(0.);
+    let d = item["duration"].as_f64().unwrap_or(0.);
+    let pct = if d > 10. {
+        ((t / d) * 100.).clamp(2., 100.) as u32
+    } else {
+        0
+    };
+    let remaining_line = if d > 10. && t > 0. {
+        let rem_secs = (d - t).max(0.);
+        format!("<span class=\"continue-rem\">متبقي {}</span>", format_clock(rem_secs))
+    } else if t >= 10. {
+        format!("<span class=\"continue-rem\">{}</span>", format_clock(t))
+    } else {
+        String::new()
+    };
+    let poster = ["artwork", "poster", "thumbnail", "imgObjUrl"]
+        .iter()
+        .map(|k| safe_url(&s(item, k)))
+        .find(|v| !v.is_empty())
+        .unwrap_or_default();
+    let bg_img = if !poster.is_empty() {
+        format!(
+            "<img class=\"continue-bg\" src=\"{}\" alt=\"\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">\
+             <span class=\"continue-fade\" aria-hidden=\"true\"></span>",
+            esc(&poster)
+        )
+    } else {
+        String::new()
+    };
+    let bar = if pct > 0 {
+        format!(
+            "<span class=\"continue-progress\"><span style=\"transform:scaleX({:.3})\"></span></span>",
+            (pct as f64) / 100.0
+        )
+    } else {
+        String::new()
+    };
+    let series_url = s(item, "seriesUrl");
+    let is_series_continue = !series_url.is_empty() && !is_movie && safe_media_ref(&series_url);
+    let origin_attrs = if is_series_continue {
+        format!(" data-origin=\"continue\" data-series-url=\"{}\"", esc(&series_url))
+    } else {
+        String::new()
+    };
+    let title_is_arabic = display_title.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+    let title_dir = if title_is_arabic { "rtl" } else { "ltr" };
+    let cls = if is_multi { "continue-pill is-carousel-card" } else { "continue-pill" };
+    Some(format!(
+        "<button type=\"button\" class=\"{cls}\" data-action=\"episode\" data-url=\"{}\" data-from-history=\"1\"{origin_attrs}>\
+            {bg_img}\
+            <span class=\"continue-play\" aria-hidden=\"true\">{}</span>\
+            <span class=\"continue-copy\">\
+                <strong>{label_line}</strong>\
+                <small dir=\"{title_dir}\">{}</small>\
+                {remaining_line}\
+            </span>\
+            {bar}\
+        </button>",
+        esc(&url),
+        icons::PLAY,
+        esc(&display_title),
+    ))
+}
+
 fn render_continue_strip() {
     let Some(container) = try_el("continueStrip") else {
         return;
@@ -197,102 +455,32 @@ fn render_continue_strip() {
         if (state.view != "series" && state.view != "movies") || state.history.is_empty() {
             return (false, String::new());
         }
-        let item = if state.view == "movies" {
+        let entries: Vec<&Value> = if state.view == "movies" {
             state
                 .history
                 .iter()
-                .find(|h| s(h, "mediaType") == "movie" || s(h, "type") == "movie")
+                .filter(|h| s(h, "mediaType") == "movie" || s(h, "type") == "movie")
+                .take(4)
+                .collect()
         } else {
-            state.history.first()
+            state.history.iter().take(4).collect()
         };
-        let Some(item) = item else {
-            return (false, String::new());
-        };
-        let url = s(item, "url");
-        if url.is_empty() || !safe_media_ref(&url) {
+        if entries.is_empty() {
             return (false, String::new());
         }
-        let raw_title = s(item, "title");
-        let series_title = s(item, "seriesTitle");
-        let ep_num = s(item, "episodeNum");
-        let is_movie = s(item, "mediaType") == "movie" || s(item, "type") == "movie";
-        let display_title = if !series_title.is_empty() && !is_movie {
-            catalogue::clean_series_title(&series_title)
-        } else {
-            catalogue::clean_series_title(&raw_title)
-        };
-        let label_line = if !is_movie && !ep_num.is_empty() {
-            format!("المتابعة · ح {}", esc(&ep_num))
-        } else {
-            "المتابعة".to_owned()
-        };
-        let t = item["currentTime"].as_f64().unwrap_or(0.);
-        let d = item["duration"].as_f64().unwrap_or(0.);
-        let pct = if d > 10. {
-            ((t / d) * 100.).clamp(2., 100.) as u32
-        } else {
-            0
-        };
-        let remaining_line = if d > 10. && t >= 0. {
-            let rem_min = ((d - t).max(0.) / 60.).ceil() as u64;
-            if rem_min >= 60 {
-                let h = rem_min / 60;
-                let m = rem_min % 60;
-                format!("<span class=\"continue-rem\">متبقي {h} س {m} د</span>")
-            } else {
-                format!("<span class=\"continue-rem\">متبقي {rem_min} د</span>")
-            }
-        } else if t >= 10. {
-            format!("<span class=\"continue-rem\">{}</span>", format_clock(t))
-        } else {
-            String::new()
-        };
-        let time_label = if t >= 10. {
-            format!("<span class=\"continue-time\">{}</span>", format_clock(t))
-        } else {
-            String::new()
-        };
-        let poster = ["artwork", "poster", "thumbnail", "imgObjUrl"]
+        let is_multi = entries.len() > 1;
+        let pills: String = entries
             .iter()
-            .map(|k| safe_url(&s(item, k)))
-            .find(|v| !v.is_empty())
-            .unwrap_or_default();
-        let bg_img = if !poster.is_empty() {
-            format!(
-                "<img class=\"continue-bg\" src=\"{}\" alt=\"\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">",
-                esc(&poster)
-            )
+            .filter_map(|e| render_continue_pill(e, is_multi))
+            .collect();
+        if pills.is_empty() {
+            return (false, String::new());
+        }
+        let markup = if is_multi {
+            format!("<div class=\"continue-carousel\">{pills}</div>")
         } else {
-            String::new()
+            pills
         };
-        let bar = if pct > 0 {
-            format!(
-                "<span class=\"continue-progress\"><span style=\"transform:scaleX({:.3})\"></span></span>",
-                (pct as f64) / 100.0
-            )
-        } else {
-            String::new()
-        };
-        let series_url = s(item, "seriesUrl");
-        let is_series_continue = !series_url.is_empty()
-            && !is_movie
-            && safe_media_ref(&series_url);
-        let origin_attrs = if is_series_continue {
-            format!(" data-origin=\"continue\" data-series-url=\"{}\"", esc(&series_url))
-        } else {
-            String::new()
-        };
-        let markup = format!(
-            "<button type=\"button\" class=\"continue-pill\" data-action=\"episode\" data-url=\"{}\"{origin_attrs}>\
-                {bg_img}\
-                <span class=\"continue-play\">{}</span>\
-                <span class=\"continue-copy\"><strong>{label_line}</strong><small>{}</small>{remaining_line}</span>\
-                {time_label}{bar}\
-            </button>",
-            esc(&url),
-            icons::PLAY,
-            esc(&display_title),
-        );
         (true, markup)
     });
     let _ = container.class_list().toggle_with_force("hidden", !visible);
@@ -411,67 +599,58 @@ fn sync_search_controls_ui(query: &str, kind_filter: &str) {
 }
 
 fn category_icon(name: &str) -> &'static str {
-    if name.contains("أكشن") || name.contains("اكشن") || name.contains("إثارة") || name.contains("اثارة") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>"#
+    if name.contains("اكشن") || name.contains("أكشن") {
+        // Bolt
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>"#
+    } else if name.contains("اثارة") || name.contains("إثارة") {
+        // Flame (Whatshot)
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/></svg>"#
+    } else if name.contains("جريمة") || name.contains("جريمه") {
+        // Gavel
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 13-7.5 7.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>"#
     } else if name.contains("دراما") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9 5 3-5 3V9Z"/></svg>"#
-    } else if name.contains("كوميد") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.5 2.5 3.5 2.5 3.5-2.5 3.5-2.5"/><path d="M9 10h.01M15 10h.01"/></svg>"#
-    } else if name.contains("رعب") || name.contains("غموض") || name.contains("جريمة") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>"#
-    } else if name.contains("خيال") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z"/></svg>"#
-    } else if name.contains("وثائق") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>"#
-    } else if name.contains("أنمي") || name.contains("انمي") || name.contains("رسوم") || name.contains("عائلي") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.6 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg>"#
+        // Theater / Drama
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3 12 7 8 3"/></svg>"#
+    } else if name.contains("رعب") {
+        // Crescent Moon
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>"#
     } else if name.contains("رومانس") {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.2-4.55-9.2-8.7A5.3 5.3 0 0 1 12 6.6a5.3 5.3 0 0 1 9.2 5c-2 4.15-9.2 8.7-9.2 8.7Z"/></svg>"#
+        // Heart
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.2-4.55-9.2-8.7A5.3 5.3 0 0 1 12 6.6a5.3 5.3 0 0 1 9.2 5c-2 4.15-9.2 8.7-9.2 8.7Z"/></svg>"#
+    } else if name.contains("خيال علمي") {
+        // Rocket
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>"#
+    } else if name.contains("خيالي") || name.contains("خيال") {
+        // Sparkles
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z"/></svg>"#
+    } else if name.contains("كوميد") {
+        // Smile
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.5 2.5 3.5 2.5 3.5-2.5 3.5-2.5"/><path d="M9 10h.01M15 10h.01"/></svg>"#
+    } else if name.contains("مغامر") || name.contains("غرب") {
+        // Compass (Explore)
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>"#
+    } else if name.contains("غموض") {
+        // Eye
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>"#
+    } else if name.contains("وثائق") || name.contains("تاريخ") {
+        // Book
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>"#
+    } else if name.contains("رسوم") || name.contains("أنمي") || name.contains("انمي") || name.contains("عائلي") {
+        // Palette
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/></svg>"#
+    } else if name.contains("رياض") {
+        // Trophy
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>"#
     } else {
-        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 12h18"/></svg>"#
+        // Filmclapper / Movie
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 12h18"/></svg>"#
     }
 }
 
 fn render_search_discovery() {
-    let (recent, quick, categories) = STATE.with(|state| {
+    let (recent, categories) = STATE.with(|state| {
         let state = state.borrow();
-        let recent = state.recent_searches.clone();
-        let categories = state.categories.clone();
-        let mut quick = Vec::new();
-        let mut seen = HashSet::new();
-        for item in state
-            .favorites
-            .iter()
-            .chain(state.history.iter())
-            .chain(state.series.iter())
-        {
-            let raw_title = s(item, "seriesTitle");
-            let t = if raw_title.is_empty() {
-                catalogue::clean_series_title(&s(item, "title"))
-            } else {
-                catalogue::clean_series_title(&raw_title)
-            };
-            let norm = search::normalize_text(&t);
-            if t.chars().count() >= 2 && seen.insert(norm) {
-                quick.push(t);
-                if quick.len() >= 6 {
-                    break;
-                }
-            }
-        }
-        if quick.is_empty() {
-            for term in [
-                "Oppenheimer",
-                "Inception",
-                "Breaking Bad",
-                "Interstellar",
-                "ولاد رزق",
-                "اللعبة",
-            ] {
-                quick.push(term.to_owned());
-            }
-        }
-        (recent, quick, categories)
+        (state.recent_searches.clone(), state.categories.clone())
     });
     if try_el("searchCategoryGrid").is_some() {
         let cat_items: Vec<(String, String)> = if !categories.is_empty() {
@@ -486,18 +665,22 @@ fn render_search_discovery() {
                         None
                     }
                 })
-                .take(8)
+                .take(16)
                 .collect()
         } else {
             [
                 "أكشن",
-                "دراما",
-                "كوميديا",
-                "خيال علمي",
                 "إثارة",
+                "جريمة",
+                "دراما",
+                "خيال علمي",
+                "خيالي",
                 "رعب",
-                "رومانسية",
+                "كوميديا",
+                "مغامرة",
                 "وثائقي",
+                "رسوم متحركة",
+                "رومانسي",
             ]
             .into_iter()
             .map(|n| (String::new(), n.to_owned()))
@@ -509,13 +692,14 @@ fn render_search_discovery() {
                 let ico = category_icon(name);
                 if !id.is_empty() {
                     format!(
-                        "<button class=\"search-cat-card\" type=\"button\" data-search-genre=\"{}\"><span>{}</span>{ico}</button>",
+                        "<button class=\"search-cat-card\" type=\"button\" data-search-genre=\"{}\" data-genre-name=\"{}\">{ico}<span>{}</span></button>",
                         esc(id),
+                        esc(name),
                         esc(name)
                     )
                 } else {
                     format!(
-                        "<button class=\"search-cat-card\" type=\"button\" data-search-query=\"{}\"><span>{}</span>{ico}</button>",
+                        "<button class=\"search-cat-card\" type=\"button\" data-search-query=\"{}\">{ico}<span>{}</span></button>",
                         esc(name),
                         esc(name)
                     )
@@ -526,32 +710,217 @@ fn render_search_discovery() {
     }
     if try_el("searchRecentWrap").is_some() {
         show("searchRecentWrap", !recent.is_empty());
-        let chips = recent
+        let mut chips = recent
             .iter()
             .map(|q| {
                 format!(
-                    "<button class=\"search-chip\" type=\"button\" data-search-query=\"{}\">{}</button>",
+                    "<button class=\"search-chip\" type=\"button\" data-search-query=\"{}\">{}<span>{}</span></button>",
                     esc(q),
+                    icons::HISTORY,
                     esc(q)
                 )
             })
             .collect::<String>();
+        if !recent.is_empty() {
+            chips.push_str("<button class=\"search-chip search-chip-clear\" type=\"button\" data-action=\"clear-search-history\">مسح</button>");
+        }
         html("searchRecentList", &chips);
     }
-    if try_el("searchQuickList").is_some() {
-        let chip_ico = r#"<svg class="search-chip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>"#;
-        let chips = quick
-            .iter()
-            .map(|q| {
-                format!(
-                    "<button class=\"search-chip\" type=\"button\" data-search-query=\"{}\">{chip_ico}<span>{}</span></button>",
-                    esc(q),
-                    esc(q)
-                )
-            })
-            .collect::<String>();
-        html("searchQuickList", &chips);
+}
+
+fn open_search_category(genre_id: String, genre_name: String) {
+    STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        st.selected_category = Some(json!({ "id": genre_id, "name": genre_name }));
+        st.search.query.clear();
+    });
+    if let Some(input) = try_el("overlaySearchInput").and_then(|e| e.dyn_into::<HtmlInputElement>().ok()) {
+        input.set_value("");
     }
+    text("searchCategoryTitle", &genre_name);
+    show("searchInitialState", false);
+    show("searchControlsBar", false);
+    show("searchRecoveryCard", false);
+    show("searchCategoryHeader", true);
+    show("searchGrid", true);
+    sync_search_category_kind_ui();
+    load_category_listing(true);
+    pill::sync_now();
+}
+
+fn clear_search_category() {
+    STATE.with(|s| {
+        let mut st = s.borrow_mut();
+        st.selected_category = None;
+        if let Some(abort) = st.category_listing.abort.take() {
+            abort.abort();
+        }
+        st.category_listing.pending = 0;
+        st.category_listing.generation += 1;
+        st.category_listing.pages.clear();
+    });
+    show("searchCategoryHeader", false);
+    show("searchGrid", false);
+    show("loadMoreSearchBtn", false);
+    show("searchRecoveryCard", false);
+    show("searchInitialState", true);
+    render_search_discovery();
+}
+
+fn sync_search_category_kind_ui() {
+    let kind = STATE.with(|s| s.borrow().category_kind.clone());
+    if let Ok(pills) = document().query_selector_all("[data-search-cat-kind]") {
+        for i in 0..pills.length() {
+            if let Some(p) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                let active = p.get_attribute("data-search-cat-kind").as_deref() == Some(&kind);
+                let _ = p.class_list().toggle_with_force("active", active);
+                let _ = p.set_attribute("aria-selected", &active.to_string());
+            }
+        }
+    }
+}
+
+fn render_category_listing() {
+    let (items, pending, failed, more) = STATE.with(|state| {
+        let st = state.borrow();
+        let items = list_items(&st.category_listing);
+        let pending = st.category_listing.pending;
+        let failed = st.category_listing.pages.values().any(|p| p.failed);
+        let more = st.category_listing.pages.values().any(|p| p.next.is_some());
+        (items, pending, failed, more)
+    });
+    show("searchGrid", true);
+    if pending > 0 && items.is_empty() {
+        html(
+            "searchGrid",
+            &(0..8)
+                .map(|_| "<div class=\"series-tile skeleton-poster skeleton-cell\" aria-hidden=\"true\"></div>")
+                .collect::<String>(),
+        );
+    } else if failed && items.is_empty() {
+        html(
+            "searchGrid",
+            &format!(
+                "<div class=\"zoet-status-state\"><div class=\"zoet-status-ico\">{}</div><strong>تعذر تحميل الفئة</strong><p>تحقق من الاتصال وأعد المحاولة</p><button type=\"button\" class=\"zoet-status-cta\" data-action=\"retry-category\">إعادة المحاولة</button></div>",
+                icons::CLOUD_OFF
+            ),
+        );
+    } else if items.is_empty() {
+        html(
+            "searchGrid",
+            &format!(
+                "<div class=\"zoet-status-state\"><div class=\"zoet-status-ico\">{}</div><strong>لا توجد أعمال في هذه الفئة</strong></div>",
+                icons::SEARCH_OFF
+            ),
+        );
+    } else {
+        render_grid("searchGrid", &items);
+    }
+    show("loadMoreSearchBtn", more && !items.is_empty());
+    if let Some(btn) = try_el("loadMoreSearchBtn") {
+        let _ = btn.toggle_attribute_with_force("disabled", pending > 0);
+    }
+    text(
+        "loadMoreSearchBtn",
+        if pending > 0 { "جاري التحميل…" } else { "عرض المزيد" },
+    );
+}
+
+fn load_category_listing(reset: bool) {
+    let task = STATE.with(|state| {
+        let mut st = state.borrow_mut();
+        let cat = st.selected_category.clone()?;
+        let genre_id = s(&cat, "id");
+        if genre_id.is_empty() {
+            return None;
+        }
+        let kind = st.category_kind.clone();
+        let list = &mut st.category_listing;
+        if reset {
+            if let Some(abort) = list.abort.take() {
+                abort.abort();
+            }
+            list.generation += 1;
+            list.pending = 0;
+            list.pages.clear();
+            list.abort = AbortController::new().ok();
+            list.pages.insert(
+                "cinemana".into(),
+                Page {
+                    next: Some(1),
+                    ..Page::default()
+                },
+            );
+        }
+        if list.pending > 0 {
+            return None;
+        }
+        let next = list.pages.get("cinemana").and_then(|p| p.next)?;
+        let generation = list.generation;
+        let signal = list.abort.as_ref().map(|a| a.signal());
+        list.pending = 1;
+        Some((genre_id, kind, next, generation, signal))
+    });
+    render_category_listing();
+    let Some((genre_id, kind, page, generation, signal)) = task else {
+        return;
+    };
+    spawn_local(async move {
+        let endpoint = if kind == "movies" { "/api/episodes" } else { "/api/series" };
+        let key = if kind == "movies" { "episodes" } else { "series" };
+        let params = vec![
+            ("page", page.to_string()),
+            ("genre", genre_id),
+            ("sort", "desc".into()),
+        ];
+        let result = api::call_with_signal(endpoint, &params, Some("cinemana"), signal.as_ref()).await;
+        let accepted = STATE.with(|state| {
+            let mut st = state.borrow_mut();
+            let list = &mut st.category_listing;
+            if list.generation != generation || signal.as_ref().is_some_and(|s| s.aborted()) {
+                return false;
+            }
+            list.pending = list.pending.saturating_sub(1);
+            let Some(provider) = list.pages.get_mut("cinemana") else {
+                return false;
+            };
+            match result {
+                Ok(data) if data["error"].is_null() => {
+                    let Some(rows) = data[key].as_array() else {
+                        provider.failed = true;
+                        return true;
+                    };
+                    let seen: HashSet<String> = provider.items.iter().map(|v| s(v, "url")).collect();
+                    let added: Vec<Value> = rows
+                        .iter()
+                        .filter(|v| !s(v, "url").is_empty() && !seen.contains(&s(v, "url")))
+                        .map(|v| {
+                            let mut item = v.clone();
+                            item["source"] = json!("cinemana");
+                            if kind == "movies" {
+                                item["mediaType"] = json!("movie");
+                            }
+                            item
+                        })
+                        .collect();
+                    provider.next = if !added.is_empty() && data["hasNext"].as_bool() == Some(true) {
+                        Some((data["nextPage"].as_u64().unwrap_or((page + 1) as u64) as u32).max(page + 1))
+                    } else {
+                        None
+                    };
+                    provider.items.extend(added);
+                    provider.failed = false;
+                }
+                _ => {
+                    provider.failed = true;
+                }
+            }
+            true
+        });
+        if accepted {
+            render_category_listing();
+        }
+    });
 }
 
 fn render_search_recovery(
@@ -861,6 +1230,7 @@ fn sync_catalog_filter_bar(_raw_items: &[Value]) {
     {
         msort_sel.set_value(&filter.sort);
     }
+    sync_sort_dropdown_ui(&filter.sort);
     if let Ok(pills) = document().query_selector_all("[data-filter-edition]") {
         for i in 0..pills.length() {
             if let Some(pill_el) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
@@ -957,8 +1327,10 @@ fn render_listing(search: bool) {
 
     if search {
         sync_search_controls_ui(&query, &kind_filter);
+        show("searchCategoryHeader", false);
         if query.is_empty() {
             show("searchInitialState", true);
+            show("searchControlsBar", false);
             show("searchGrid", false);
             show("loadMoreSearchBtn", false);
             show("searchRecoveryCard", false);
@@ -967,7 +1339,15 @@ fn render_listing(search: bool) {
             render_search_discovery();
             return;
         }
+        let has_mixed_kinds = STATE.with(|st| {
+            let s = st.borrow();
+            let all = list_items(&s.search);
+            let has_movie = all.iter().any(|it| self::s(it, "type") != "series");
+            let has_series = all.iter().any(|it| self::s(it, "type") == "series");
+            has_movie && has_series
+        });
         show("searchInitialState", false);
+        show("searchControlsBar", has_mixed_kinds || kind_filter != "all");
         show("searchGrid", !items.is_empty() || pending > 0);
         render_search_recovery(&query, pending, total_count, items.len(), &kind_filter);
     }
@@ -1293,7 +1673,7 @@ pub fn set_view(view: &str) {
     }
     for (id, active) in [
         ("navCatalogBtn", in_catalog),
-        ("openLibraryBtn", view == "library"),
+        ("openLibraryBtn", view == "library" || view == "settings"),
         ("openLibraryNavBtn", view == "library"),
         ("openSettingsBtn", view == "settings"),
         ("openSettingsNavBtn", view == "settings"),
@@ -1324,7 +1704,10 @@ pub fn set_view(view: &str) {
     class("floatingDockWrap", "dock-scroll-hidden", false);
     if view == "library" {
         render_library();
-    } else if view != "settings" {
+    } else if view == "settings" {
+        sync_pref_quality_pills();
+        sync_settings_capsules();
+    } else {
         render_continue_strip();
         load_listing(false, true);
     }
@@ -1355,41 +1738,86 @@ pub fn open_controls_guide() {
 }
 
 fn render_library() {
-    let (records, mode) = STATE.with(|state| {
+    let (raw_records, mode, lib_filter) = STATE.with(|state| {
         let state = state.borrow();
         let mode = state.library_mode.clone();
+        let lib_filter = state.library_filter.clone();
         let records = if mode == "favs" {
             state.favorites.clone()
         } else {
             state.history.clone()
         };
-        (records, mode)
+        (records, mode, lib_filter)
     });
-    if records.is_empty() {
-        let (msg, sub) = if mode == "favs" {
+    let has_series = raw_records.iter().any(|r| s(r, "type") == "series" || s(r, "mediaType") == "series");
+    let has_movies = raw_records.iter().any(|r| s(r, "mediaType") == "movie" || s(r, "type") == "movie");
+    let has_both = has_series && has_movies;
+    let records: Vec<Value> = if !has_both || lib_filter == "all" {
+        raw_records.clone()
+    } else if lib_filter == "movie" {
+        raw_records
+            .iter()
+            .filter(|r| s(r, "mediaType") == "movie" || s(r, "type") == "movie")
+            .cloned()
+            .collect()
+    } else {
+        raw_records
+            .iter()
+            .filter(|r| s(r, "type") == "series" || s(r, "mediaType") == "series")
+            .cloned()
+            .collect()
+    };
+    if raw_records.is_empty() {
+        let (ico, msg, sub) = if mode == "favs" {
             (
-                "لا توجد أعمال في المفضلة بعد",
-                "احفظ المسلسلات أو الأفلام من المشغل للرجوع إليها بسرعة.",
+                icons::EMPTY_BOOKMARK,
+                "لا توجد عناصر في المفضلة",
+                "احفظ أفلامك ومسلسلاتك للوصول إليها بسرعة",
             )
         } else {
             (
-                "سجل المشاهدة فارغ حالياً",
-                "ستظهر هنا الأعمال التي تشاهدها لتكملها من حيث توقفت.",
+                icons::EMPTY_HISTORY,
+                "سجل المشاهدة فارغ",
+                "ستظهر هنا آخر الأعمال التي شاهدتها",
             )
         };
         html(
             "libraryGrid",
             &format!(
-                "<div class=\"library-empty-state\">{}<strong>{msg}</strong><p>{sub}</p></div>",
-                icons::EMPTY_BOOKMARK
+                "<div class=\"zoet-status-state\">\
+                    <div class=\"zoet-status-ico\">{ico}</div>\
+                    <strong>{msg}</strong>\
+                    <p>{sub}</p>\
+                    <button type=\"button\" class=\"zoet-status-cta\" data-action=\"explore-home\">استكشف الرئيسية</button>\
+                </div>"
             ),
         );
     } else {
         render_grid("libraryGrid", &records);
+        if mode == "hist" {
+            if let Some(grid) = try_el("libraryGrid") {
+                let kids = grid.children();
+                for i in 0..kids.length() {
+                    if let Some(el) = kids.item(i) {
+                        let _ = el.set_attribute("data-from-history", "1");
+                    }
+                }
+            }
+        }
     }
-    let show_clear = mode == "hist" && !records.is_empty();
-    show("clearHistoryBtn", show_clear);
-    show("libraryHistoryBar", show_clear);
+    let show_clear = mode == "hist" && !raw_records.is_empty();
+    show("libraryFilterWrap", has_both);
+    show("clearHistoryBtn", show_clear && has_both);
+    show("libraryHistoryBar", show_clear && !has_both);
+    if let Ok(pills) = document().query_selector_all("[data-library-filter]") {
+        for i in 0..pills.length() {
+            if let Some(p) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                let active = p.get_attribute("data-library-filter").as_deref() == Some(&lib_filter);
+                let _ = p.class_list().toggle_with_force("active", active);
+                let _ = p.set_attribute("aria-pressed", &active.to_string());
+            }
+        }
+    }
     if let Some(lib_view) = try_el("libraryView") {
         if let Ok(buttons) = lib_view.query_selector_all("[data-library]") {
             for i in 0..buttons.length() {
@@ -1414,19 +1842,28 @@ pub fn search_open() {
         .and_then(|e| e.dyn_into::<HtmlInputElement>().ok())
         .map(|i| i.value().trim().to_string())
         .unwrap_or_default();
-    let (refresh, kind_filter) = STATE.with(|state| {
+    let (refresh, kind_filter, has_cat) = STATE.with(|state| {
         let state = state.borrow();
         (
             state.search.needs_refresh
                 || state.search.query != query
                 || state.search.pages.is_empty(),
             state.search_kind.clone(),
+            state.selected_category.is_some(),
         )
     });
     sync_search_controls_ui(&query, &kind_filter);
-    if query.is_empty() {
+    if has_cat && query.is_empty() {
+        show("searchInitialState", false);
+        show("searchControlsBar", false);
+        show("searchCategoryHeader", true);
+        show("searchGrid", true);
+        render_category_listing();
+    } else if query.is_empty() {
         render_search_discovery();
         show("searchInitialState", true);
+        show("searchControlsBar", false);
+        show("searchCategoryHeader", false);
         show("searchGrid", false);
         show("searchRecoveryCard", false);
         show("loadMoreSearchBtn", false);
@@ -1495,8 +1932,11 @@ fn schedule_search(immediate: bool) {
     });
     sync_search_controls_ui(&query, &kind_filter);
     show("searchRecoveryCard", false);
+    show("searchCategoryHeader", false);
     if query.is_empty() {
+        STATE.with(|s| s.borrow_mut().selected_category = None);
         show("searchInitialState", true);
+        show("searchControlsBar", false);
         show("searchGrid", false);
         show("loadMoreSearchBtn", false);
         text("searchSourceStatus", "");
@@ -1504,6 +1944,7 @@ fn schedule_search(immediate: bool) {
         render_search_discovery();
         return;
     }
+    STATE.with(|s| s.borrow_mut().selected_category = None);
     show("searchInitialState", false);
     show("searchGrid", true);
     show("loadMoreSearchBtn", false);
@@ -1529,6 +1970,10 @@ fn schedule_search(immediate: bool) {
 }
 
 pub fn open_series(url: String) {
+    open_series_internal(url, true);
+}
+
+fn open_series_internal(url: String, push_stack: bool) {
     if !safe_media_ref(&url) {
         notify("مرجع العمل غير صالح");
         return;
@@ -1536,6 +1981,11 @@ pub fn open_series(url: String) {
     let controller = AbortController::new().ok();
     let token = STATE.with(|state| {
         let mut state = state.borrow_mut();
+        if push_stack
+            && state.detail_stack.last().map(String::as_str) != Some(url.as_str())
+        {
+            state.detail_stack.push(url.clone());
+        }
         if let Some(prev) = state.sheet_abort.take() {
             prev.abort();
         }
@@ -1543,12 +1993,23 @@ pub fn open_series(url: String) {
         state.sheet_generation += 1;
         state.sheet_generation
     });
+    class("sheetBackdrop", "is-quick-mode", false);
+    class("sheetBackdrop", "is-detail-mode", true);
     open_sheet(
         "تفاصيل العمل",
         "<div class=\"detail-skeleton\" aria-busy=\"true\">\
-            <div class=\"skeleton-cell detail-skeleton-hero\"></div>\
+            <div class=\"detail-skel-hero\">\
+                <div class=\"skeleton-cell detail-skel-poster\"></div>\
+                <div class=\"detail-skel-meta\">\
+                    <div class=\"skeleton-cell detail-skeleton-line\"></div>\
+                    <div class=\"skeleton-cell detail-skeleton-line short\"></div>\
+                    <div class=\"skeleton-cell detail-skeleton-line short\"></div>\
+                    <div class=\"skeleton-cell detail-skel-btn\"></div>\
+                </div>\
+            </div>\
             <div class=\"skeleton-cell detail-skeleton-line\"></div>\
             <div class=\"skeleton-cell detail-skeleton-line short\"></div>\
+            <div class=\"skeleton-cell detail-skeleton-row\"></div>\
             <div class=\"skeleton-cell detail-skeleton-row\"></div>\
             <div class=\"skeleton-cell detail-skeleton-row\"></div>\
         </div>",
@@ -1765,14 +2226,16 @@ fn render_series_detail(series: &Value) {
     let actors_html = series["actors"]
         .as_array()
         .and_then(|arr| {
-            let names: Vec<&str> = arr.iter().filter_map(Value::as_str).take(6).collect();
-            if names.is_empty() {
+            let pills: String = arr
+                .iter()
+                .filter_map(Value::as_str)
+                .take(12)
+                .map(|name| format!("<span class=\"detail-cast-pill\">{}</span>", esc(name)))
+                .collect();
+            if pills.is_empty() {
                 None
             } else {
-                Some(format!(
-                    "<p class=\"detail-cast-line\"><strong>الطاقم:</strong> {}</p>",
-                    esc(&names.join(" · "))
-                ))
+                Some(format!("<div class=\"detail-cast-row\">{pills}</div>"))
             }
         })
         .unwrap_or_default();
@@ -1878,29 +2341,44 @@ fn render_series_detail(series: &Value) {
 
     let fav_active = is_favorite(series);
     let fav_ico = if fav_active { icons::HEART_SOLID } else { icons::HEART_OUTLINE };
+    let title_is_arabic = clean_title.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+    let title_dir = if title_is_arabic { "rtl" } else { "ltr" };
+    let similar_section = "<div class=\"detail-similar-section hidden\" id=\"detailSimilarSection\">\
+        <div class=\"detail-similar-divider\"></div>\
+        <h5 class=\"detail-similar-heading\">أعمال مشابهة</h5>\
+        <div class=\"detail-similar-row\" id=\"detailSimilarRow\"></div>\
+    </div>";
+    let ambient_bg = if !poster.is_empty() {
+        format!(
+            "<div class=\"detail-ambient-wash\" style=\"background-image:url('{}')\" aria-hidden=\"true\"></div>\
+             <div class=\"detail-ambient-fade\" aria-hidden=\"true\"></div>",
+            esc(&poster)
+        )
+    } else {
+        String::new()
+    };
     open_sheet(
         sheet_heading,
         &format!(
-            "<div class=\"series-detail-pane-meta\">\
-                <div class=\"detail-floating-bar\">\
-                    <button type=\"button\" class=\"detail-float-btn\" data-action=\"toggle-detail-fav\" id=\"detailFavBtn\" aria-label=\"المفضلة\" aria-pressed=\"{fav_active}\">{fav_ico}</button>\
-                    <button type=\"button\" class=\"detail-float-btn\" data-action=\"close-detail-sheet\" aria-label=\"رجوع\"><svg class=\"z-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m15 18-6-6 6-6\"/></svg></button>\
-                </div>\
+            "{ambient_bg}\
+            <div class=\"detail-floating-bar\">\
+                <button type=\"button\" class=\"detail-float-btn\" data-action=\"close-detail-sheet\" aria-label=\"رجوع\">{}</button>\
+                <button type=\"button\" class=\"detail-float-btn\" data-action=\"toggle-detail-fav\" id=\"detailFavBtn\" aria-label=\"المفضلة\" aria-pressed=\"{fav_active}\">{fav_ico}</button>\
+            </div>\
+            <div class=\"series-detail-pane-meta\">\
                 <div class=\"series-detail-hero\">\
-                    <div class=\"detail-hero-backdrop\" style=\"background-image:url('{}')\" aria-hidden=\"true\"></div>\
-                    <img class=\"series-detail-poster\" src=\"{}\" alt=\"\" referrerpolicy=\"no-referrer\">\
-                    <div class=\"series-detail-shade\"></div>\
+                    <img class=\"series-detail-poster\" src=\"{}\" alt=\"{}\" referrerpolicy=\"no-referrer\">\
                     <div class=\"series-detail-info\">\
-                        <h4>{}</h4>\
+                        <h4 dir=\"{title_dir}\">{}</h4>\
                         <div class=\"series-badges-row\">\
                             {}{}{}{}\
                         </div>\
                         {}\
+                        <div class=\"detail-actions-row\">\
+                            {}\
+                            {}\
+                        </div>\
                     </div>\
-                </div>\
-                <div class=\"detail-actions-row\">\
-                    {}\
-                    {}\
                 </div>\
                 <p class=\"series-detail-story\" id=\"seriesStory\">{}</p>\
                 {}\
@@ -1908,9 +2386,11 @@ fn render_series_detail(series: &Value) {
             </div>\
             <div class=\"series-detail-pane-episodes\">\
                 {}\
-            </div>",
+            </div>\
+            {similar_section}",
+            icons::ARROW_BACK_RTL,
             esc(&poster),
-            esc(&poster),
+            esc(&clean_title),
             esc(&clean_title),
             year_tag,
             rate_tag,
@@ -1928,6 +2408,7 @@ fn render_series_detail(series: &Value) {
     if !is_movie {
         render_detail_episodes();
     }
+    load_similar_items(series_url);
     pill::sync_now();
     if is_tv_mode() {
         if let Some(target) = try_el("sheetBody")
@@ -2208,6 +2689,72 @@ fn switch_detail_edition(target_edition: String) {
     });
 }
 
+fn load_similar_items(series_url: String) {
+    if !series_url.starts_with("cinemana:") {
+        return;
+    }
+    let (token, signal) = STATE.with(|st| {
+        let s = st.borrow();
+        (s.sheet_generation, s.sheet_abort.as_ref().map(|c| c.signal()))
+    });
+    spawn_local(async move {
+        let Ok(resp) = api::call_with_signal("/api/similar", &[("url", series_url)], None, signal.as_ref()).await else {
+            return;
+        };
+        if STATE.with(|st| st.borrow().sheet_generation) != token
+            || signal.as_ref().is_some_and(|s| s.aborted())
+        {
+            return;
+        }
+        let Some(items) = resp["items"].as_array() else {
+            return;
+        };
+        if items.is_empty() {
+            return;
+        }
+        let cards: String = items
+            .iter()
+            .filter_map(|it| {
+                let u = s(it, "url");
+                if u.is_empty() || !safe_media_ref(&u) {
+                    return None;
+                }
+                let title = catalogue::clean_series_title(&s(it, "title"));
+                let thumb = ["thumbnail", "poster", "artwork"]
+                    .iter()
+                    .map(|k| safe_url(&s(it, k)))
+                    .find(|v| !v.is_empty())
+                    .unwrap_or_default();
+                let rating = s(it, "rating");
+                let r_badge = if !rating.is_empty() && rating != "0" && rating != "0.0" {
+                    format!("<span class=\"poster-rating\">{} {}</span>", icons::STAR, esc(&rating))
+                } else {
+                    String::new()
+                };
+                let is_ar = title.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+                let dir_attr = if is_ar { "rtl" } else { "ltr" };
+                Some(format!(
+                    "<button type=\"button\" class=\"detail-sim-card\" data-action=\"series\" data-url=\"{}\">\
+                        <span class=\"detail-sim-poster\">\
+                            <img src=\"{}\" alt=\"{}\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">\
+                            {r_badge}\
+                        </span>\
+                        <span class=\"detail-sim-title\" dir=\"{dir_attr}\">{}</span>\
+                    </button>",
+                    esc(&u),
+                    esc(&thumb),
+                    esc(&title),
+                    esc(&title),
+                ))
+            })
+            .collect();
+        if !cards.is_empty() {
+            html("detailSimilarRow", &cards);
+            show("detailSimilarSection", true);
+        }
+    });
+}
+
 fn render_detail_episodes() {
     let Some(list) = try_el("seriesEpisodeList") else {
         return;
@@ -2217,9 +2764,16 @@ fn render_detail_episodes() {
         .and_then(|e| e.dyn_into::<HtmlInputElement>().ok())
         .map(|e| e.value())
         .unwrap_or_default();
-    let (series, ep_sort_desc) = STATE.with(|state| {
+    let (series, ep_sort_desc, last_ep_url) = STATE.with(|state| {
         let st = state.borrow();
-        (st.context.clone(), st.ep_sort_desc)
+        let su = s(&st.context, "url");
+        let last_url = st
+            .history
+            .iter()
+            .find(|h| !su.is_empty() && (s(h, "seriesUrl") == su || s(h, "url") == su))
+            .map(|h| s(h, "url"))
+            .unwrap_or_default();
+        (st.context.clone(), st.ep_sort_desc, last_url)
     });
     let series_url = s(&series, "url");
     let episodes = series["episodes"].as_array().cloned().unwrap_or_default();
@@ -2247,22 +2801,38 @@ fn render_detail_episodes() {
             };
             let padded_num = format!("{num_val:02}");
             let pct = episode_progress_pct(&ep_url, &series_url);
-            let sub_html = if pct.is_some_and(|p| p >= 88) {
+            let is_current = !last_ep_url.is_empty() && ep_url == last_ep_url;
+            let is_done = pct.is_some_and(|p| p >= 88);
+            let sub_html = if is_current {
+                "<small>آخر حلقة شاهدتها</small>".to_owned()
+            } else if is_done {
                 "<small>تمت المشاهدة</small>".to_owned()
             } else if let Some(p) = pct.filter(|&p| p >= 3) {
                 format!("<small>شوهد {p}%</small>")
             } else {
                 String::new()
             };
+            let bar_html = match pct {
+                Some(p) if p >= 3 && !is_done => format!(
+                    "<span class=\"ep-row-progress\"><span style=\"width:{p}%\"></span></span>"
+                ),
+                _ => String::new(),
+            };
+            let row_cls = if is_current {
+                "episode-card sheet-episode-btn is-current"
+            } else {
+                "episode-card sheet-episode-btn"
+            };
+            let play_ico = if is_done && !is_current { icons::CHECK } else { icons::PLAY };
             format!(
-                "<button class=\"episode-card sheet-episode-btn\" data-action=\"episode\" data-url=\"{}\" data-index=\"{}\">\
+                "<button class=\"{row_cls}\" data-action=\"episode\" data-url=\"{}\" data-index=\"{}\">\
                   <span class=\"episode-number\" dir=\"ltr\">{padded_num}</span>\
                   <span class=\"episode-copy\"><strong>الحلقة {num_val}</strong>{sub_html}</span>\
-                  <span class=\"episode-play\">{}</span>\
+                  <span class=\"episode-play\">{play_ico}</span>\
+                  {bar_html}\
                 </button>",
                 esc(&ep_url),
-                index,
-                icons::PLAY
+                index
             )
         })
         .collect::<String>();
@@ -2285,6 +2855,9 @@ fn click(event: Event) {
     let Some(target) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else {
         return;
     };
+    if target.closest("#mobileSortWrap").ok().flatten().is_none() && !is_hidden("mobileSortMenu") {
+        close_sort_menu();
+    }
     if target
         .closest("[data-player-action]")
         .ok()
@@ -2294,17 +2867,58 @@ fn click(event: Event) {
         return;
     }
     let Some(button) = target
-        .closest("[data-action],[data-library],[data-pref-display],[data-pref-quality],[data-search-kind],[data-search-query],[data-search-genre],[data-filter-edition]")
+        .closest("[data-action],[data-sort-option],[data-library],[data-library-filter],[data-pref-display],[data-pref-quality],[data-pref-sub-size],[data-pref-sub-color],[data-pref-fit],[data-search-kind],[data-search-cat-kind],[data-search-query],[data-search-genre],[data-filter-edition]")
         .ok()
         .flatten()
     else {
         return;
     };
+    if let Some(sort_val) = button.get_attribute("data-sort-option") {
+        close_sort_menu();
+        STATE.with(|s| s.borrow_mut().filter.sort = sort_val.clone());
+        sync_sort_dropdown_ui(&sort_val);
+        load_listing(false, true);
+        return;
+    }
     if let Some(genre_id) = button.get_attribute("data-search-genre") {
-        STATE.with(|s| s.borrow_mut().filter.genre = genre_id);
-        search_close();
-        let target_view = STATE.with(|s| s.borrow().last_catalog_view.clone());
-        set_view(&target_view);
+        let genre_name = button
+            .get_attribute("data-genre-name")
+            .unwrap_or_else(|| button.text_content().unwrap_or_default().trim().to_owned());
+        open_search_category(genre_id, genre_name);
+        return;
+    }
+    if let Some(cat_kind) = button.get_attribute("data-search-cat-kind") {
+        STATE.with(|s| s.borrow_mut().category_kind = cat_kind);
+        sync_search_category_kind_ui();
+        load_category_listing(true);
+        pill::sync_now();
+        return;
+    }
+    if let Some(lf) = button.get_attribute("data-library-filter") {
+        STATE.with(|s| s.borrow_mut().library_filter = lf);
+        render_library();
+        return;
+    }
+    if let Some(sz) = button.get_attribute("data-pref-sub-size") {
+        store("zoet_sub_size", &sz);
+        player::apply_sub_size();
+        sync_settings_capsules();
+        notify("تم تحديث حجم الترجمة");
+        return;
+    }
+    if let Some(color_key) = button.get_attribute("data-pref-sub-color") {
+        store("zoet_sub_color", &color_key);
+        if let Some((_, _, hex)) = player::SUB_COLORS.iter().find(|(k, _, _)| *k == color_key) {
+            player::apply_sub_color(hex);
+        }
+        sync_settings_capsules();
+        notify("تم تحديث لون الترجمة");
+        return;
+    }
+    if let Some(fit) = button.get_attribute("data-pref-fit") {
+        player::controls::apply_fit_mode(&fit);
+        sync_settings_capsules();
+        notify("تم تحديث أبعاد الفيديو");
         return;
     }
     if let Some(q) = button.get_attribute("data-pref-quality") {
@@ -2372,7 +2986,50 @@ fn click(event: Event) {
     }
     match action.as_deref() {
         Some("close-detail-sheet") => {
+            pop_detail_or_close();
+        }
+        Some("explore-home") => {
+            set_view("series");
+        }
+        Some("retry-category") => {
+            load_category_listing(true);
+        }
+        Some("qa-toggle-fav") => {
+            let item_opt = STATE.with(|st| {
+                let s = st.borrow();
+                s.history
+                    .iter()
+                    .chain(s.favorites.iter())
+                    .chain(s.series.iter())
+                    .chain(s.main.pages.values().flat_map(|p| p.items.iter()))
+                    .chain(s.search.pages.values().flat_map(|p| p.items.iter()))
+                    .chain(s.category_listing.pages.values().flat_map(|p| p.items.iter()))
+                    .find(|v| self::s(v, "url") == url || self::s(v, "seriesUrl") == url)
+                    .cloned()
+            });
+            if let Some(item) = item_opt {
+                toggle_favorite(&item);
+                if current_view() == "library" {
+                    render_library();
+                }
+            }
             close_sheet();
+        }
+        Some("qa-remove-hist") => {
+            STATE.with(|st| {
+                let mut s = st.borrow_mut();
+                s.history.retain(|h| self::s(h, "url") != url && self::s(h, "seriesUrl") != url);
+                store(
+                    "krmzi_hist",
+                    &serde_json::to_string(&s.history).unwrap_or_default(),
+                );
+            });
+            render_continue_strip();
+            if current_view() == "library" {
+                render_library();
+            }
+            close_sheet();
+            notify("تمت الإزالة من متابعة المشاهدة");
         }
         Some("toggle-detail-fav") => {
             let series = STATE.with(|state| state.borrow().context.clone());
@@ -2713,12 +3370,56 @@ pub fn native_call(method: &str, args: &[JsValue]) -> JsValue {
         .unwrap_or(JsValue::UNDEFINED)
 }
 
+fn sync_settings_capsules() {
+    let sub_size = storage("zoet_sub_size").unwrap_or_else(|| "medium".into());
+    if let Ok(pills) = document().query_selector_all("[data-pref-sub-size]") {
+        for i in 0..pills.length() {
+            if let Some(el) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                let active = el.get_attribute("data-pref-sub-size").as_deref() == Some(&sub_size);
+                let _ = el.class_list().toggle_with_force("active", active);
+                let _ = el.set_attribute("aria-pressed", &active.to_string());
+            }
+        }
+    }
+    let sub_color = storage("zoet_sub_color").unwrap_or_else(|| "yellow".into());
+    if let Ok(pills) = document().query_selector_all("[data-pref-sub-color]") {
+        for i in 0..pills.length() {
+            if let Some(el) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                let active = el.get_attribute("data-pref-sub-color").as_deref() == Some(&sub_color);
+                let _ = el.class_list().toggle_with_force("active", active);
+                let _ = el.set_attribute("aria-pressed", &active.to_string());
+            }
+        }
+    }
+    let fit = storage("otium_fit_mode").unwrap_or_else(|| "contain".into());
+    if let Ok(pills) = document().query_selector_all("[data-pref-fit]") {
+        for i in 0..pills.length() {
+            if let Some(el) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                let active = el.get_attribute("data-pref-fit").as_deref() == Some(&fit);
+                let _ = el.class_list().toggle_with_force("active", active);
+                let _ = el.set_attribute("aria-pressed", &active.to_string());
+            }
+        }
+    }
+    pill::sync_now();
+}
+
 fn back() -> bool {
-    if is_sheet_open() {
-        close_sheet();
+    if !is_hidden("confirmModal") {
+        close_confirm();
+        true
+    } else if !is_hidden("mobileSortMenu") {
+        close_sort_menu();
+        true
+    } else if is_sheet_open() {
+        pop_detail_or_close();
         true
     } else if is_search_open() {
-        search_close();
+        if STATE.with(|s| s.borrow().selected_category.is_some()) {
+            clear_search_category();
+        } else {
+            search_close();
+        }
         true
     } else if player::is_open() {
         if player::is_hud_visible() {
@@ -2817,8 +3518,6 @@ fn keyboard(event: KeyboardEvent) {
 }
 
 fn register_scroll_and_dock() {
-    let last_scroll = std::rc::Rc::new(std::cell::Cell::new(0i32));
-    let last_scroll_clone = last_scroll.clone();
     on("contentCanvas", "scroll", move |_| {
         if let Some(canvas) = try_el("contentCanvas").and_then(|e| e.dyn_into::<HtmlElement>().ok())
         {
@@ -2827,22 +3526,9 @@ fn register_scroll_and_dock() {
             let client_height = canvas.client_height();
             let remaining = scroll_height - scroll_top - client_height;
 
-            let wide = window()
-                .inner_width()
-                .ok()
-                .and_then(|v| v.as_f64())
-                .unwrap_or(400.);
-            if wide < 620.0 {
-                let prev = last_scroll_clone.get();
-                let view = current_view();
-                let in_catalog = view == "series" || view == "movies";
-                if !in_catalog || scroll_top < 60 || remaining < 160 || scroll_top - prev < -8 {
-                    class("floatingDockWrap", "dock-scroll-hidden", false);
-                } else if scroll_top > 140 && scroll_top - prev > 12 {
-                    class("floatingDockWrap", "dock-scroll-hidden", true);
-                }
-                last_scroll_clone.set(scroll_top);
-            }
+            let view = current_view();
+            let in_catalog = view == "series" || view == "movies";
+            show("scrollTopBtn", in_catalog && scroll_top > 360);
 
             if scroll_height > client_height + 120 && remaining < 350 {
                 let should_load = STATE.with(|state| {
@@ -2866,16 +3552,28 @@ fn register_scroll_and_dock() {
             let client_height = area.client_height();
             if scroll_height > client_height + 120 && scroll_height - scroll_top - client_height < 350
             {
-                let should_load = STATE.with(|state| {
+                let (in_cat, should_load_cat, should_load_search) = STATE.with(|state| {
                     let state = state.borrow();
-                    state.search.pending == 0
+                    let in_cat = state.selected_category.is_some();
+                    let slc = in_cat
+                        && state.category_listing.pending == 0
+                        && state
+                            .category_listing
+                            .pages
+                            .values()
+                            .any(|p| p.next.is_some() && !p.failed);
+                    let sls = !in_cat
+                        && state.search.pending == 0
                         && state
                             .search
                             .pages
                             .values()
-                            .any(|p| p.next.is_some() && !p.failed)
+                            .any(|p| p.next.is_some() && !p.failed);
+                    (in_cat, slc, sls)
                 });
-                if should_load {
+                if in_cat && should_load_cat {
+                    load_category_listing(false);
+                } else if !in_cat && should_load_search {
                     load_listing(true, false);
                 }
             }
@@ -2936,6 +3634,48 @@ pub fn init() {
         }
     });
     on("openSettingsBtn", "click", |_| set_view("settings"));
+    on("settingsBackBtn", "click", |_| set_view("library"));
+    on("mobileSortTrigger", "click", |event| {
+        event.stop_propagation();
+        toggle_sort_menu();
+    });
+    on("clearSearchCategoryBtn", "click", |_| clear_search_category());
+    on("scrollTopBtn", "click", |_| {
+        let opts = web_sys::ScrollToOptions::new();
+        opts.set_top(0.0);
+        opts.set_behavior(web_sys::ScrollBehavior::Smooth);
+        if let Some(canvas) = try_el("contentCanvas") {
+            canvas.scroll_to_with_scroll_to_options(&opts);
+        }
+    });
+    on("confirmCancelBtn", "click", |_| close_confirm());
+    on("confirmOkBtn", "click", |_| execute_confirm());
+    on("confirmModal", "click", |event| {
+        if event.target().as_ref() == try_el("confirmModal").as_ref().map(|e| e.as_ref()) {
+            close_confirm();
+        }
+    });
+    on("clearCacheBtn", "click", |_| {
+        STATE.with(|st| st.borrow_mut().edition_cache.clear());
+        if let Ok(caches_val) = Reflect::get(window().as_ref(), &"caches".into()) {
+            if let Ok(keys_fn) = Reflect::get(&caches_val, &"keys".into()).and_then(|v| v.dyn_into::<js_sys::Function>()) {
+                if let Ok(del_fn) = Reflect::get(&caches_val, &"delete".into()).and_then(|v| v.dyn_into::<js_sys::Function>()) {
+                    if let Ok(p) = keys_fn.call0(&caches_val).and_then(|v| v.dyn_into::<js_sys::Promise>()) {
+                        spawn_local(async move {
+                            if let Ok(keys_js) = wasm_bindgen_futures::JsFuture::from(p).await {
+                                let arr = js_sys::Array::from(&keys_js);
+                                for i in 0..arr.length() {
+                                    let k = arr.get(i);
+                                    let _ = del_fn.call1(&caches_val, &k);
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+        notify("تم تنظيف الذاكرة المؤقتة");
+    });
     on("openLibraryNavBtn", "click", |_| set_view("library"));
     on("openSettingsNavBtn", "click", |_| set_view("settings"));
     on("tvLibraryBtn", "click", |_| set_view("library"));
@@ -2976,6 +3716,7 @@ pub fn init() {
 
     // Settings web preferences wiring
     sync_pref_quality_pills();
+    sync_settings_capsules();
     if let Some(sel) =
         try_el("prefSubSizeSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
     {
@@ -3020,10 +3761,12 @@ pub fn init() {
         }
     });
     on("settingsClearFavsBtn", "click", |_| {
-        STATE.with(|state| state.borrow_mut().favorites.clear());
-        store("krmzi_favs", "[]");
-        render_library();
-        notify("تم مسح المفضلة");
+        open_confirm(
+            "clear-favorites",
+            "مسح المفضلة؟",
+            "سيتم إزالة جميع الأفلام والمسلسلات المحفوظة في المفضلة.",
+            "مسح",
+        );
     });
 
     let sync_desktop_search = |immediate: bool| {
@@ -3107,11 +3850,18 @@ pub fn init() {
         }
     });
     on("loadMoreSeriesBtn", "click", |_| load_listing(false, false));
-    on("loadMoreSearchBtn", "click", |_| load_listing(true, false));
+    on("loadMoreSearchBtn", "click", |_| {
+        let in_cat = STATE.with(|s| s.borrow().selected_category.is_some());
+        if in_cat {
+            load_category_listing(false);
+        } else {
+            load_listing(true, false);
+        }
+    });
     register_scroll_and_dock();
 
     on("retryBtn", "click", |_| load_listing(false, false));
-    on("closeSheetBtn", "click", |_| close_sheet());
+    on("closeSheetBtn", "click", |_| pop_detail_or_close());
     on("sheetBackdrop", "click", |event| {
         if event.target().as_ref() == try_el("sheetBackdrop").as_ref().map(|e| e.as_ref()) {
             close_sheet();
@@ -3126,13 +3876,14 @@ pub fn init() {
         updater::check_updates_auto();
     });
     on("backupDataBtn", "click", |_| open_backup_sheet());
-    for btn_id in ["clearHistoryBtn", "settingsClearHistoryBtn"] {
+    for btn_id in ["clearHistoryBtn", "clearHistoryBtnSolo", "settingsClearHistoryBtn"] {
         on(btn_id, "click", |_| {
-            STATE.with(|state| state.borrow_mut().history.clear());
-            store("krmzi_hist", "[]");
-            render_continue_strip();
-            render_library();
-            notify("تم مسح سجل المشاهدة");
+            open_confirm(
+                "clear-history",
+                "مسح سجل المشاهدة؟",
+                "سيتم حذف جميع العناصر من متابعة المشاهدة والسجل.",
+                "مسح",
+            );
         });
     }
     on("displayModeSelect", "change", |_| {
@@ -3282,6 +4033,26 @@ pub fn init() {
     }
 
     listen(document().as_ref(), "click", click);
+    // Context menu (desktop right-click / mobile long-press) opens QuickActionSheet
+    listen(document().as_ref(), "contextmenu", |event| {
+        let Some(target) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else {
+            return;
+        };
+        let Some(card) = target
+            .closest(".series-tile[data-url], .continue-pill[data-url]")
+            .ok()
+            .flatten()
+        else {
+            return;
+        };
+        let url = card.get_attribute("data-url").unwrap_or_default();
+        if url.is_empty() {
+            return;
+        }
+        let from_history = card.get_attribute("data-from-history").as_deref() == Some("1");
+        event.prevent_default();
+        open_quick_actions(&url, from_history);
+    });
     listen(document().as_ref(), "input", |event| {
         if event
             .target()
