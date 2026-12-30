@@ -581,6 +581,12 @@ fn card(item: &Value) -> String {
         "#".into()
     };
 
+    let title_is_arabic = title.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+    let body_cls = if title_is_arabic {
+        "series-tile-body"
+    } else {
+        "series-tile-body is-ltr"
+    };
     format!(
         "<a class=\"series-tile\" href=\"{}\" data-action=\"{kind}\" data-url=\"{}\">\
           <span class=\"poster-frame\">\
@@ -588,7 +594,7 @@ fn card(item: &Value) -> String {
             <span class=\"poster-gradient\" aria-hidden=\"true\"></span>\
             {edition_badge}{rating_badge}{type_badge}{progress_bar}\
           </span>\
-          <span class=\"series-tile-body\">\
+          <span class=\"{body_cls}\">\
             <span class=\"series-tile-title\">{}</span>\
             <span class=\"series-tile-meta\">{year_str}</span>\
           </span>\
@@ -919,6 +925,27 @@ fn render_listing(search: bool) {
             let f = &s.borrow().filter;
             f.edition != "all" || f.genre != "all"
         });
+        // Auto-backfill filtered views (e.g., dubbed / action) so users don't have to spam "عرض المزيد".
+        let should_backfill = STATE.with(|s| {
+            let mut st = s.borrow_mut();
+            if has_active_filter
+                && pending == 0
+                && !failed
+                && more
+                && items.len() < 18
+                && st.main.backfill_pages < 5
+            {
+                st.main.backfill_pages += 1;
+                true
+            } else {
+                false
+            }
+        });
+        if should_backfill {
+            text("cataloguePageStatus", "جاري البحث في صفحات إضافية…");
+            load_listing(false, false);
+            return;
+        }
         if pending == 0 && items.is_empty() && !failed && has_active_filter {
             html(
                 grid,
@@ -966,6 +993,7 @@ fn load_listing(search: bool, reset: bool) {
             list.pending = 0;
             list.pages.clear();
             list.auto_expanded = false;
+            list.backfill_pages = 0;
             list.abort = AbortController::new().ok();
             list.needs_refresh = false;
             list.pages.insert(

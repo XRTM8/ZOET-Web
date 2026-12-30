@@ -26,13 +26,13 @@
   <meta name="apple-mobile-web-app-title" content="ZOET">
   <title>ZOET</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon-192.png?v=4.4.1">
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.4.1">
+  <link rel="icon" href="icons/icon-192.png?v=4.5.0">
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.5.0">
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/tajawal-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=4.4.1">
-  <script src="web-gateway.js?v=4.4.1"></script>
+  <link rel="stylesheet" href="styles.css?v=4.5.0">
+  <script src="web-gateway.js?v=4.5.0"></script>
 </head>
 <body>
 <a class="skip-link" href="#contentCanvas">تخطي إلى المحتوى</a>
@@ -165,7 +165,7 @@
         <div class="settings-header">
           <div class="settings-header-line">
             <h2>الإعدادات</h2>
-            <span class="version-pill" id="installedVersionText" dir="ltr">v4.4.1</span>
+            <span class="version-pill" id="installedVersionText" dir="ltr">v4.5.0</span>
           </div>
           <p class="settings-desc">تخصيص المشغل والترجمة وإدارة بياناتك المحلية.</p>
         </div>
@@ -329,12 +329,12 @@
   <div class="glass-dock-wrap" id="floatingDockWrap">
     <nav class="glass-dock pill-group" id="floatingDock" data-pill-group="dock" aria-label="التنقل الرئيسي">
       <span class="pill-indicator" aria-hidden="true"></span>
-      <button type="button" class="dock-pill active" id="navCatalogBtn" aria-pressed="true" aria-current="page">
+      <button type="button" class="dock-pill" id="openLibraryBtn" aria-pressed="false">
         <span class="dock-ico" aria-hidden="true">
-          <svg class="ico-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
-          <svg class="ico-solid" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 2.5 10.2V20.5a1 1 0 0 0 1 1H9.5v-6h5v6h6a1 1 0 0 0 1-1V10.2L12 2.5Z"/></svg>
+          <svg class="ico-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.25A2.25 2.25 0 0 1 8.75 2h6.5a2.25 2.25 0 0 1 2.25 2.25v17.25l-5.5-3.6-5.5 3.6V4.25Z"/></svg>
+          <svg class="ico-solid" viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 4.25A2.25 2.25 0 0 1 8.75 2h6.5a2.25 2.25 0 0 1 2.25 2.25v17.25l-5.5-3.6-5.5 3.6V4.25Z"/></svg>
         </span>
-        <span class="dock-label">الرئيسية</span>
+        <span class="dock-label">مكتبتي</span>
       </button>
       <button type="button" class="dock-pill" id="openSearchBtn" aria-label="بحث" title="بحث">
         <span class="dock-ico" aria-hidden="true">
@@ -343,12 +343,12 @@
         </span>
         <span class="dock-label">البحث</span>
       </button>
-      <button type="button" class="dock-pill" id="openLibraryBtn" aria-pressed="false">
+      <button type="button" class="dock-pill active" id="navCatalogBtn" aria-pressed="true" aria-current="page">
         <span class="dock-ico" aria-hidden="true">
-          <svg class="ico-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.25A2.25 2.25 0 0 1 8.75 2h6.5a2.25 2.25 0 0 1 2.25 2.25v17.25l-5.5-3.6-5.5 3.6V4.25Z"/></svg>
-          <svg class="ico-solid" viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 4.25A2.25 2.25 0 0 1 8.75 2h6.5a2.25 2.25 0 0 1 2.25 2.25v17.25l-5.5-3.6-5.5 3.6V4.25Z"/></svg>
+          <svg class="ico-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+          <svg class="ico-solid" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 2.5 10.2V20.5a1 1 0 0 0 1 1H9.5v-6h5v6h6a1 1 0 0 0 1-1V10.2L12 2.5Z"/></svg>
         </span>
-        <span class="dock-label">مكتبتي</span>
+        <span class="dock-label">الرئيسية</span>
       </button>
     </nav>
   </div>
@@ -585,8 +585,8 @@
 </div>
 <script src="vendor/hls/hls.min.js" defer></script>
 <script type="module">
-import init from './wasm/otium_ui.js?v=4.4.1';
-init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.4.1' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
+import init from './wasm/otium_ui.js?v=4.5.0';
+init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.5.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
 </script>
 </body>
 </html>

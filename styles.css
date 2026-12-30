@@ -564,8 +564,12 @@ kbd {
   outline-offset: 2px;
 }
 .filter-select option {
-  background: #0c0c0e;
+  background: #0e0e0e;
   color: var(--text-main);
+}
+.filter-select option:checked {
+  background: #5fa69b;
+  color: #0a0a0a;
 }
 
 /* =========================================================================
@@ -844,6 +848,12 @@ kbd {
   flex-direction: column;
   padding: 9px 2px 0;
   gap: 2px;
+  direction: rtl;
+  text-align: right;
+}
+.series-tile-body.is-ltr {
+  direction: ltr;
+  text-align: left;
 }
 
 .series-tile-title {

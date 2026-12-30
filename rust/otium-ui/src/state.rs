@@ -22,6 +22,7 @@ pub struct Listing {
     pub query: String,
     pub needs_refresh: bool,
     pub auto_expanded: bool,
+    pub backfill_pages: u8,
 }
 
 #[derive(Clone, Default)]
