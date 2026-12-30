@@ -107,6 +107,7 @@ pub struct Player {
     pub locked: bool,
     pub intro_ranges: Vec<(f64, f64)>,
     pub thumb_sheets: Vec<Value>,
+    pub return_to_series_url: Option<String>,
 }
 
 impl Default for Player {
@@ -150,6 +151,7 @@ impl Default for Player {
             locked: false,
             intro_ranges: vec![],
             thumb_sheets: vec![],
+            return_to_series_url: None,
         }
     }
 }
@@ -458,6 +460,13 @@ pub fn open_episode(url: String, resume: Option<PlaybackSnapshot>) {
     open(url, resume, false);
 }
 
+pub fn open_episode_from_continue(url: String, series_url: String) {
+    open(url, None, false);
+    if !series_url.is_empty() {
+        STATE.with(|c| c.borrow_mut().return_to_series_url = Some(series_url));
+    }
+}
+
 pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
     if url.is_empty() {
         return;
@@ -501,6 +510,7 @@ pub fn open(url: String, resume: Option<PlaybackSnapshot>, fresh: bool) {
         p.unlock_timer = None;
         p.intro_ranges.clear();
         p.thumb_sheets.clear();
+        p.return_to_series_url = None;
         p.session
     });
     let initial_is_movie = catalogue::is_movie(&context);
@@ -980,7 +990,7 @@ pub fn save_history(force: bool) {
 pub fn close() {
     save_history(true);
     cancel_switch();
-    STATE.with(|c| {
+    let return_series = STATE.with(|c| {
         let mut p = c.borrow_mut();
         p.session += 1;
         p.attempt += 1;
@@ -997,12 +1007,12 @@ pub fn close() {
         p.tap_timer = None;
         p.unlock_timer = None;
         p.locked = false;
+        p.return_to_series_url.take()
     });
     class("mobilePlayer", "touch-locked", false);
     show("unlockTouchBtn", false);
     release_media();
     show("mobilePlayer", false);
-    app::restore_focus();
     show("playerSpinner", false);
     show("skipIntroBtn", false);
     show("autoNextCard", false);
@@ -1010,6 +1020,11 @@ pub fn close() {
     bridge("setLandscape", false.into());
     if document().fullscreen_element().is_some() {
         document().exit_fullscreen();
+    }
+    if let Some(series_url) = return_series.filter(|u| !u.is_empty() && safe_media_ref(u)) {
+        app::open_series(series_url);
+    } else {
+        app::restore_focus();
     }
 }
 

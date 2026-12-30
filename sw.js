@@ -1,14 +1,14 @@
 /* Browser platform cache. Catalogue and playback logic run in Rust/WASM. */
 'use strict';
-const CACHE='zoet-shell-4.5.0';
+const CACHE='zoet-shell-4.6.0';
 const CORE_SHELL=[
   './',
   './index.html',
-  './styles.css?v=4.5.0',
-  './web-gateway.js?v=4.5.0',
+  './styles.css?v=4.6.0',
+  './web-gateway.js?v=4.6.0',
   './manifest.json',
-  './wasm/otium_ui.js?v=4.5.0',
-  './wasm/otium_ui_bg.wasm?v=4.5.0',
+  './wasm/otium_ui.js?v=4.6.0',
+  './wasm/otium_ui_bg.wasm?v=4.6.0',
   './vendor/hls/hls.min.js',
   './fonts/tajawal.css',
   './icons/icon-192.png',

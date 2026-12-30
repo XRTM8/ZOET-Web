@@ -4,9 +4,9 @@
   --bg-core: #050505;
   --bg-surface: #0b0b0b;
   --bg-elevated: #131313;
-  --bg-active: #222222;
+  --bg-active: #242424;
   --bg-glass: rgba(11, 11, 11, 0.92);
-  --bg-dock: rgba(14, 14, 14, 0.94);
+  --bg-dock: rgba(22, 22, 22, 0.92);
 
   --text-main: #f2f2f0;
   --text-sub: #9a9a9a;
@@ -17,6 +17,8 @@
   --accent-soft: rgba(242, 242, 240, 0.12);
   --accent-border: rgba(242, 242, 240, 0.22);
 
+  --patina: #5fa69b;
+  --jade: #a8bfb8;
   --badge-dubbed: #a8bfb8;
   --badge-dubbed-bg: rgba(95, 166, 155, 0.14);
   --badge-dubbed-border: rgba(95, 166, 155, 0.34);
@@ -239,7 +241,7 @@ kbd {
 
 .top-nav-inner {
   width: 100%;
-  max-width: 1640px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -269,26 +271,37 @@ kbd {
   text-transform: uppercase;
 }
 
-/* Header Catalogue Segmented Pill Tabs */
+/* Header Catalogue Floating Hairline Tabs */
 .catalogue-tabs {
-  --pill-bg: rgba(255, 255, 255, 0.16);
-  --pill-border: rgba(255, 255, 255, 0.14);
-  --pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --pill-bg: var(--patina);
+  --pill-border: transparent;
+  --pill-shadow: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  border: 1px solid var(--line);
+  gap: 4px;
+  padding: 0 0 2px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-subtle);
   flex-shrink: 0;
 }
 
+.catalogue-tabs > .pill-indicator {
+  top: auto !important;
+  bottom: -1px !important;
+  height: 3px !important;
+  border-radius: 99px !important;
+  background: var(--patina) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
 .catalogue-tabs button {
-  min-height: 32px;
+  min-height: 36px;
   min-width: 78px;
-  padding: 0 15px;
-  border-radius: var(--radius-pill);
+  padding: 0 14px;
+  border-radius: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-sub);
@@ -297,12 +310,13 @@ kbd {
 }
 .catalogue-tabs button:hover { color: var(--text-main); }
 .catalogue-tabs button.active {
-  color: var(--accent);
+  color: var(--text-main);
   font-weight: 700;
 }
 .catalogue-tabs:not([data-pill-ready="1"]) > button.active {
-  background: var(--pill-bg);
-  border: 1px solid var(--pill-border);
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid var(--patina);
 }
 
 /* Desktop Search Input */
@@ -456,7 +470,7 @@ kbd {
 
 .feed-section {
   width: 100%;
-  max-width: 1640px;
+  max-width: 1440px;
   margin: 0 auto;
   padding-inline: var(--pad-x);
 }
@@ -543,7 +557,7 @@ kbd {
   padding: 0 32px 0 14px;
   border-radius: var(--radius-pill);
   background-color: var(--bg-surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a9a9a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 11px center;
   border: 1px solid var(--line);
@@ -1186,6 +1200,7 @@ html[data-display='tv'] .glass-dock-wrap::before {
 .library-clear-btn:active { transform: scale(0.96); }
 
 .library-settings-btn {
+  position: relative;
   width: 40px;
   height: 40px;
   display: grid;
@@ -1195,6 +1210,17 @@ html[data-display='tv'] .glass-dock-wrap::before {
   border: 1px solid var(--line);
   color: var(--text-main);
   transition: background 160ms ease, border-color 160ms ease;
+}
+.library-settings-btn.has-update::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--patina);
+  border: 2px solid var(--bg-core);
 }
 .library-settings-btn:hover { background: var(--bg-elevated); border-color: var(--line-hover); }
 @media (min-width: 768px) {
@@ -1241,10 +1267,12 @@ html[data-display='tv'] .glass-dock-wrap::before {
   margin: 22px 6px 8px;
 }
 .settings-group {
-  background: var(--bg-surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line-subtle);
+  border-radius: 0;
+  overflow: visible;
 }
 .settings-row {
   width: 100%;
@@ -1444,6 +1472,7 @@ html[data-display='tv'] .glass-dock-wrap::before {
 .search-chip {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
   min-height: 36px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
@@ -1452,6 +1481,12 @@ html[data-display='tv'] .glass-dock-wrap::before {
   color: var(--text-main);
   font-size: 13px;
   transition: background 150ms ease, border-color 150ms ease, transform 140ms var(--ease-press);
+}
+.search-chip .search-chip-ico {
+  width: 14px;
+  height: 14px;
+  color: rgba(168, 191, 184, 0.28);
+  flex-shrink: 0;
 }
 .search-chip:hover { background: var(--bg-elevated); border-color: var(--line-hover); }
 .search-chip:active { transform: scale(0.96); }
@@ -1822,7 +1857,9 @@ html[data-display='tv'] .glass-dock-wrap::before {
 
 .detail-genres-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .detail-genre-pill { background: var(--bg-surface); border-color: var(--line); color: var(--text-sub); }
-.series-detail-story {
+.series-detail-story,
+.detail-story {
+  max-width: 65ch;
   font-size: 13.5px;
   color: var(--text-sub);
   line-height: 1.8;
@@ -1855,30 +1892,40 @@ html[data-display='tv'] .glass-dock-wrap::before {
   font-variant-numeric: tabular-nums;
 }
 
-/* Season Tabs Sliding Pills */
+/* Season Tabs Floating Hairline */
 .season-tabs {
-  --pill-bg: var(--accent);
+  --pill-bg: var(--patina);
   --pill-border: transparent;
-  --pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --pill-shadow: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  border: 1px solid var(--line);
+  gap: 6px;
+  padding: 0 0 2px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-subtle);
   overflow-x: auto;
   max-width: 100%;
   width: fit-content;
   scrollbar-width: none;
 }
 .season-tabs::-webkit-scrollbar { display: none; }
+.season-tabs > .pill-indicator {
+  top: auto !important;
+  bottom: -1px !important;
+  height: 3px !important;
+  border-radius: 99px !important;
+  background: var(--patina) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
 
 .season-tab {
   flex: 0 0 auto;
   min-height: 34px;
-  padding: 0 15px;
-  border-radius: var(--radius-pill);
+  padding: 0 12px;
+  border-radius: 0;
   color: var(--text-sub);
   font-size: 12.5px;
   font-weight: 600;
@@ -1886,9 +1933,10 @@ html[data-display='tv'] .glass-dock-wrap::before {
   transition: color 180ms var(--ease-out), transform 140ms var(--ease-press);
 }
 .season-tab:hover { color: var(--text-main); }
-.season-tab.active { color: var(--accent-ink); font-weight: 700; }
+.season-tab.active { color: var(--text-main); font-weight: 700; }
 .season-tabs:not([data-pill-ready="1"]) > .season-tab.active {
-  background: var(--accent);
+  background: transparent;
+  border-bottom: 3px solid var(--patina);
 }
 
 .episode-search {
@@ -2131,7 +2179,7 @@ html[data-display='tv'] .glass-dock-wrap::before {
 .player-backdrop {
   position: absolute;
   inset: 0;
-  background-color: #050507;
+  background-color: #050505;
   background-position: center;
   background-size: cover;
   opacity: 0.45;
@@ -2163,14 +2211,21 @@ video::-webkit-media-controls,
 video::-webkit-media-controls-enclosure,
 video::-webkit-media-controls-panel { display: none !important; }
 
-/* Subtitles: crisp contrast & subtle shadow without bulky opaque boxes */
+/* Subtitles: raised position so cues clear bottom controls cleanly */
 video::cue {
   font-family: 'Tajawal', sans-serif;
   font-weight: 700;
-  line-height: 1.48;
+  line-height: 1.5;
   background: rgba(0, 0, 0, 0.46);
-  color: var(--sub-cue-color, #ffd700);
+  color: var(--sub-cue-color, #f2f2f0);
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.96), 0 0 10px rgba(0, 0, 0, 0.88);
+}
+video::-webkit-media-text-track-container {
+  transform: translateY(-76px);
+  transition: transform 200ms var(--ease-out);
+}
+.player-screen:has(.player-bar-bottom.hud-hidden) video::-webkit-media-text-track-container {
+  transform: translateY(-20px);
 }
 .sub-size-small video::cue { font-size: 76%; }
 .sub-size-medium video::cue { font-size: 94%; }
@@ -2275,7 +2330,7 @@ video::cue {
   padding: 0 18px;
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.94);
-  color: #09090b;
+  color: #0a0a0a;
   font-size: 13px;
   font-weight: 700;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
@@ -2437,7 +2492,7 @@ video::cue {
   width: 68px;
   height: 68px;
   background: rgba(255, 255, 255, 0.95);
-  color: #09090b;
+  color: #0a0a0a;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
 }
 .ctrl-circle.primary:hover { background: #fff; transform: scale(1.06); }
@@ -2487,7 +2542,7 @@ video::cue {
   left: 0;
   top: 0;
   height: 100%;
-  background: var(--accent);
+  background: var(--patina);
   border-radius: 99px;
 }
 .scrub-pin {
@@ -2497,13 +2552,14 @@ video::cue {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--accent);
-  transform: translate(-50%, -50%) scale(0.85);
+  background: var(--patina);
+  transform: translate(-50%, -50%);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
-  transition: transform 140ms var(--ease-pill);
+  transition: width 140ms var(--ease-pill), height 140ms var(--ease-pill);
 }
 .scrub-line:hover .scrub-pin, .scrub-line:active .scrub-pin, .scrub-line:focus-visible .scrub-pin {
-  transform: translate(-50%, -50%) scale(1.25);
+  width: 16px;
+  height: 16px;
 }
 
 .timeline-hover-wrap {
@@ -2609,25 +2665,35 @@ video::cue {
   color: rgba(255, 255, 255, 0.62);
 }
 
-/* Unified Player Settings Sheet Tabs */
+/* Unified Player Settings Sheet Tabs — Floating Hairline */
 .player-settings-tabs {
-  --pill-bg: var(--accent);
+  --pill-bg: var(--patina);
   --pill-border: transparent;
-  --pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --pill-shadow: none;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface);
-  border: 1px solid var(--line);
-  margin-bottom: 10px;
+  padding: 0 0 2px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-subtle);
+  margin-bottom: 12px;
+}
+.player-settings-tabs > .pill-indicator {
+  top: auto !important;
+  bottom: -1px !important;
+  height: 3px !important;
+  border-radius: 99px !important;
+  background: var(--patina) !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 .player-settings-tab {
   flex: 1 1 0;
   min-height: 36px;
   padding: 0 10px;
-  border-radius: var(--radius-pill);
+  border-radius: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-sub);
@@ -2635,9 +2701,10 @@ video::cue {
   transition: color 180ms var(--ease-out), transform 130ms var(--ease-press);
 }
 .player-settings-tab:hover { color: var(--text-main); }
-.player-settings-tab.active { color: var(--accent-ink); font-weight: 700; }
+.player-settings-tab.active { color: var(--text-main); font-weight: 700; }
 .player-settings-tabs:not([data-pill-ready="1"]) > .player-settings-tab.active {
-  background: var(--accent);
+  background: transparent;
+  border-bottom: 3px solid var(--patina);
 }
 .player-settings-pane { display: flex; flex-direction: column; gap: 8px; }
 .player-settings-pane.hidden { display: none !important; }
@@ -3024,7 +3091,7 @@ html[data-display='tv'] .hud-icon-btn { width: 48px; height: 48px; min-width: 48
     -webkit-backdrop-filter: none !important;
   }
   .top-nav { background: #000000; }
-  .glass-dock { background: #0a0a0c; }
+  .glass-dock { background: #0b0b0b; }
   .sheet-scrim { background: rgba(0, 0, 0, 0.94); }
 }
 
