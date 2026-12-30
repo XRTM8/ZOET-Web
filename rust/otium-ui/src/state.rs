@@ -55,6 +55,7 @@ pub struct State {
     pub cinemana_available: Option<bool>,
     pub preferred_season: Option<String>,
     pub focus_memory: HashMap<String, String>,
+    pub ep_sort_desc: bool,
 }
 
 impl Default for State {
@@ -86,6 +87,7 @@ impl Default for State {
             cinemana_available: None,
             preferred_season: None,
             focus_memory: HashMap::new(),
+            ep_sort_desc: false,
         }
     }
 }

@@ -3103,3 +3103,447 @@ html[data-display='tv'] .hud-icon-btn { width: 48px; height: 48px; min-width: 48
     scroll-behavior: auto !important;
   }
 }
+
+/* =========================================================================
+   v4.8.0 — ZOETX Mobile 1:1 Parity (Apple TV Monochrome on Obsidian)
+   Desktop (>=769px) keeps its clean 1440px layout unchanged.
+   ========================================================================= */
+
+.mobile-sort-select { display: none; }
+
+.continue-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.28;
+  pointer-events: none;
+  z-index: 0;
+}
+.continue-pill > :not(.continue-bg):not(.continue-progress) {
+  position: relative;
+  z-index: 1;
+}
+.continue-rem {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(196, 196, 192, 0.82);
+}
+
+/* Search 2-column Obsidian category cards */
+.search-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 769px) {
+  .search-category-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+.search-cat-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 62px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #0e0e0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+  overflow: hidden;
+  transition: background 160ms ease, border-color 160ms ease, transform 140ms var(--ease-press);
+}
+.search-cat-card:hover {
+  background: #161616;
+  border-color: var(--line-hover);
+}
+.search-cat-card:active {
+  transform: scale(0.97);
+}
+.search-cat-card .cat-card-ico {
+  width: 24px;
+  height: 24px;
+  color: rgba(196, 196, 192, 0.26);
+  flex-shrink: 0;
+}
+
+/* Library history clear bar */
+.library-history-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: -10px 0 14px;
+  direction: rtl;
+}
+
+/* Settings Default Quality inline segmented pill capsule */
+.quality-pill-group {
+  --pill-bg: var(--accent);
+  --pill-border: transparent;
+  --pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.quality-pill-group::-webkit-scrollbar { display: none; }
+.quality-pill-group > .filter-pill {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.quality-pill-group:not([data-pill-ready="1"]) > .filter-pill.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Mobile-only exact ZOETX 1:1 layout */
+@media (max-width: 768px) {
+  html:not([data-display="tv"]) .nav-brand {
+    display: none !important;
+  }
+
+  /* Home: ONE compact top row ([المسلسلات | الأفلام] left, sort select right) */
+  html[data-view="series"]:not([data-display="tv"]) .top-nav-inner,
+  html[data-view="movies"]:not([data-display="tv"]) .top-nav-inner {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  html[data-view="series"]:not([data-display="tv"]) .catalogue-tabs,
+  html[data-view="movies"]:not([data-display="tv"]) .catalogue-tabs {
+    margin-inline-start: 0 !important;
+    --pill-bg: #f2f2f0;
+    --pill-border: transparent;
+    --pill-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: #131313;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    gap: 2px;
+  }
+  html[data-view="series"]:not([data-display="tv"]) .catalogue-tabs > .pill-indicator,
+  html[data-view="movies"]:not([data-display="tv"]) .catalogue-tabs > .pill-indicator {
+    top: 3px !important;
+    bottom: 3px !important;
+    height: auto !important;
+    border-radius: var(--radius-pill) !important;
+    background: #f2f2f0 !important;
+  }
+  html[data-view="series"]:not([data-display="tv"]) .catalogue-tabs button,
+  html[data-view="movies"]:not([data-display="tv"]) .catalogue-tabs button {
+    min-height: 32px;
+    min-width: 74px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    color: var(--text-sub);
+  }
+  html[data-view="series"]:not([data-display="tv"]) .catalogue-tabs button.active,
+  html[data-view="movies"]:not([data-display="tv"]) .catalogue-tabs button.active {
+    color: #0a0a0a;
+    font-weight: 700;
+  }
+  html[data-view="series"]:not([data-display="tv"]) .mobile-sort-select,
+  html[data-view="movies"]:not([data-display="tv"]) .mobile-sort-select {
+    display: inline-block;
+    min-height: 36px;
+    padding: 0 14px 0 30px;
+    font-size: 12.5px;
+    background: #131313 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c4c4c0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 10px center;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-pill);
+    color: var(--text-main);
+    direction: rtl;
+    flex-shrink: 0;
+  }
+  html[data-view="series"]:not([data-display="tv"]) #catalogFilterBar,
+  html[data-view="movies"]:not([data-display="tv"]) #catalogFilterBar {
+    display: none !important;
+  }
+
+  /* Continue Watching mobile card: poster bg, Play left, 3 crisp lines right, #f2f2f0 bottom bar */
+  .continue-pill {
+    min-height: 78px;
+    padding: 12px 14px 15px;
+    border-radius: 16px;
+    flex-direction: row-reverse;
+    background: #0b0b0b;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .continue-copy {
+    align-items: flex-start;
+    text-align: right;
+    gap: 2px;
+  }
+  .continue-copy strong {
+    font-size: 11px;
+    color: #c4c4c0;
+  }
+  .continue-copy small {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f2f2f0;
+  }
+  .continue-time { display: none; }
+  .continue-progress { height: 3px; }
+  .continue-progress > span { background: #f2f2f0; }
+
+  /* Search: hide > back circle on root empty state */
+  #searchOverlay:has(#searchInitialState:not(.hidden)) #closeSearchOverlay {
+    display: none !important;
+  }
+  #searchOverlay .search-topbar {
+    padding-inline: 14px;
+  }
+
+  /* Library: hide redundant brand header; ONE clean top row with gear LEFT + pills RIGHT */
+  html[data-view="library"]:not([data-display="tv"]) .top-nav,
+  html[data-view="settings"]:not([data-display="tv"]) .top-nav {
+    display: none !important;
+  }
+  html[data-view="library"]:not([data-display="tv"]) .content-canvas,
+  html[data-view="settings"]:not([data-display="tv"]) .content-canvas {
+    padding-top: calc(var(--safe-top) + 12px);
+  }
+  .library-header-row {
+    flex-wrap: nowrap !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .library-wrap .segmented-control {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .library-wrap .segment-btn {
+    flex: 1 1 0;
+    padding: 0 12px;
+  }
+  .library-header-actions {
+    flex-shrink: 0;
+    margin-inline-start: 0;
+  }
+
+  /* Settings: compact header + clean rounded Obsidian grouped cards */
+  .settings-header { margin-bottom: 6px; }
+  .settings-header h2 { font-size: 21px; }
+  .settings-section-label { margin: 16px 4px 6px; }
+  .settings-group {
+    background: #0e0e0e;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .settings-row { padding: 12px 14px; }
+  .settings-row-quality {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .settings-row-quality > .settings-row-info {
+    flex: 0 0 auto;
+  }
+  .quality-pill-group {
+    width: 100%;
+    display: flex;
+  }
+  .quality-pill-group > .filter-pill {
+    flex: 1 1 0;
+    justify-content: center;
+    text-align: center;
+    padding: 0 6px;
+  }
+}
+
+/* =========================================================================
+   v4.8.0 Addendum (#37) — ZOETX 1:1 Detail Screen (Side-by-Side Hero & Floating Bar)
+   ========================================================================= */
+.detail-floating-bar {
+  display: none;
+}
+.detail-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.22;
+  filter: blur(18px);
+  transform: scale(1.1);
+  pointer-events: none;
+  z-index: 0;
+}
+.detail-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.detail-actions-row > .series-resume-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.detail-counterpart-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f2f2f0;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 150ms ease, border-color 150ms ease, transform 140ms var(--ease-press);
+}
+.detail-counterpart-pill:hover {
+  background: #242424;
+  border-color: var(--line-hover);
+}
+.detail-counterpart-pill:active {
+  transform: scale(0.96);
+}
+.ep-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: #131313;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #c4c4c0;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease;
+}
+.ep-sort-btn:hover { background: #1c1c1c; color: #f2f2f0; }
+
+/* Side-by-side 2:3 hero layout (clean on both mobile & desktop) */
+.sheet-panel:has(.detail-floating-bar) .series-detail-hero {
+  height: auto !important;
+  min-height: 176px;
+  padding: 14px;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  gap: 14px;
+  background: #0b0b0b;
+  overflow: hidden;
+}
+.sheet-panel:has(.detail-floating-bar) .series-detail-poster {
+  position: relative !important;
+  inset: auto !important;
+  width: 118px !important;
+  height: 177px !important;
+  aspect-ratio: 2 / 3;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+  z-index: 2;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+}
+.sheet-panel:has(.detail-floating-bar) .series-detail-shade {
+  display: none;
+}
+.sheet-panel:has(.detail-floating-bar) .series-detail-info {
+  position: relative !important;
+  inset: auto !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 !important;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: right;
+}
+.sheet-panel:has(.detail-floating-bar) .series-detail-info h4 {
+  font-size: 20px;
+  line-height: 1.25;
+  margin: 0;
+}
+.sheet-panel:has(.detail-floating-bar) .series-badges-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sheet-panel:has(.detail-floating-bar) .detail-genres-row {
+  gap: 5px;
+}
+
+/* Mobile-only floating Back/Fav header replacing "تفاصيل المسلسل" + X bar */
+@media (max-width: 768px) {
+  .sheet-panel:has(.detail-floating-bar) .sheet-grabber,
+  .sheet-panel:has(.detail-floating-bar) .sheet-head {
+    display: none !important;
+  }
+  .sheet-panel:has(.detail-floating-bar) {
+    max-height: 96dvh;
+    border-radius: 20px 20px 0 0;
+  }
+  .sheet-panel:has(.detail-floating-bar) .sheet-content {
+    padding-top: calc(var(--safe-top) + 12px);
+  }
+  .detail-floating-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin-bottom: -44px;
+    padding: 0 2px;
+    pointer-events: none;
+    direction: rtl;
+  }
+  .detail-float-btn {
+    pointer-events: auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(14, 14, 14, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f2f2f0;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 140ms var(--ease-press), background 150ms ease;
+  }
+  .detail-float-btn:active { transform: scale(0.92); }
+  .sheet-panel:has(.detail-floating-bar) .series-detail-hero {
+    padding-top: 52px;
+  }
+}
+
+/* Clean episode rows: 01 padded on right, الحلقة X beside it, Play circle on left */
+.sheet-episode-grid .episode-number {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 700;
+  color: #c4c4c0;
+  min-width: 28px;
+}
+.sheet-episode-grid .episode-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+}

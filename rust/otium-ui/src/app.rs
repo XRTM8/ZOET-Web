@@ -214,10 +214,17 @@ fn render_continue_strip() {
         }
         let raw_title = s(item, "title");
         let series_title = s(item, "seriesTitle");
-        let title = if !series_title.is_empty() && !raw_title.contains(&series_title) {
-            format!("{series_title} · {raw_title}")
+        let ep_num = s(item, "episodeNum");
+        let is_movie = s(item, "mediaType") == "movie" || s(item, "type") == "movie";
+        let display_title = if !series_title.is_empty() && !is_movie {
+            catalogue::clean_series_title(&series_title)
         } else {
-            raw_title
+            catalogue::clean_series_title(&raw_title)
+        };
+        let label_line = if !is_movie && !ep_num.is_empty() {
+            format!("المتابعة · ح {}", esc(&ep_num))
+        } else {
+            "المتابعة".to_owned()
         };
         let t = item["currentTime"].as_f64().unwrap_or(0.);
         let d = item["duration"].as_f64().unwrap_or(0.);
@@ -226,8 +233,35 @@ fn render_continue_strip() {
         } else {
             0
         };
+        let remaining_line = if d > 10. && t >= 0. {
+            let rem_min = ((d - t).max(0.) / 60.).ceil() as u64;
+            if rem_min >= 60 {
+                let h = rem_min / 60;
+                let m = rem_min % 60;
+                format!("<span class=\"continue-rem\">متبقي {h} س {m} د</span>")
+            } else {
+                format!("<span class=\"continue-rem\">متبقي {rem_min} د</span>")
+            }
+        } else if t >= 10. {
+            format!("<span class=\"continue-rem\">{}</span>", format_clock(t))
+        } else {
+            String::new()
+        };
         let time_label = if t >= 10. {
             format!("<span class=\"continue-time\">{}</span>", format_clock(t))
+        } else {
+            String::new()
+        };
+        let poster = ["artwork", "poster", "thumbnail", "imgObjUrl"]
+            .iter()
+            .map(|k| safe_url(&s(item, k)))
+            .find(|v| !v.is_empty())
+            .unwrap_or_default();
+        let bg_img = if !poster.is_empty() {
+            format!(
+                "<img class=\"continue-bg\" src=\"{}\" alt=\"\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\">",
+                esc(&poster)
+            )
         } else {
             String::new()
         };
@@ -241,7 +275,7 @@ fn render_continue_strip() {
         };
         let series_url = s(item, "seriesUrl");
         let is_series_continue = !series_url.is_empty()
-            && s(item, "mediaType") != "movie"
+            && !is_movie
             && safe_media_ref(&series_url);
         let origin_attrs = if is_series_continue {
             format!(" data-origin=\"continue\" data-series-url=\"{}\"", esc(&series_url))
@@ -250,13 +284,14 @@ fn render_continue_strip() {
         };
         let markup = format!(
             "<button type=\"button\" class=\"continue-pill\" data-action=\"episode\" data-url=\"{}\"{origin_attrs}>\
+                {bg_img}\
                 <span class=\"continue-play\">{}</span>\
-                <span class=\"continue-copy\"><strong>متابعة المشاهدة</strong><small>{}</small></span>\
+                <span class=\"continue-copy\"><strong>{label_line}</strong><small>{}</small>{remaining_line}</span>\
                 {time_label}{bar}\
             </button>",
             esc(&url),
             icons::PLAY,
-            esc(&title),
+            esc(&display_title),
         );
         (true, markup)
     });
@@ -375,10 +410,33 @@ fn sync_search_controls_ui(query: &str, kind_filter: &str) {
     }
 }
 
+fn category_icon(name: &str) -> &'static str {
+    if name.contains("أكشن") || name.contains("اكشن") || name.contains("إثارة") || name.contains("اثارة") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>"#
+    } else if name.contains("دراما") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10 9 5 3-5 3V9Z"/></svg>"#
+    } else if name.contains("كوميد") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.5 2.5 3.5 2.5 3.5-2.5 3.5-2.5"/><path d="M9 10h.01M15 10h.01"/></svg>"#
+    } else if name.contains("رعب") || name.contains("غموض") || name.contains("جريمة") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>"#
+    } else if name.contains("خيال") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4L12 3Z"/></svg>"#
+    } else if name.contains("وثائق") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>"#
+    } else if name.contains("أنمي") || name.contains("انمي") || name.contains("رسوم") || name.contains("عائلي") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.6 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg>"#
+    } else if name.contains("رومانس") {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3s-7.2-4.55-9.2-8.7A5.3 5.3 0 0 1 12 6.6a5.3 5.3 0 0 1 9.2 5c-2 4.15-9.2 8.7-9.2 8.7Z"/></svg>"#
+    } else {
+        r#"<svg class="cat-card-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 12h18"/></svg>"#
+    }
+}
+
 fn render_search_discovery() {
-    let (recent, quick) = STATE.with(|state| {
+    let (recent, quick, categories) = STATE.with(|state| {
         let state = state.borrow();
         let recent = state.recent_searches.clone();
+        let categories = state.categories.clone();
         let mut quick = Vec::new();
         let mut seen = HashSet::new();
         for item in state
@@ -413,8 +471,59 @@ fn render_search_discovery() {
                 quick.push(term.to_owned());
             }
         }
-        (recent, quick)
+        (recent, quick, categories)
     });
+    if try_el("searchCategoryGrid").is_some() {
+        let cat_items: Vec<(String, String)> = if !categories.is_empty() {
+            categories
+                .iter()
+                .filter_map(|c| {
+                    let id = s(c, "id");
+                    let name = s(c, "name");
+                    if !id.is_empty() && !name.is_empty() {
+                        Some((id, name))
+                    } else {
+                        None
+                    }
+                })
+                .take(8)
+                .collect()
+        } else {
+            [
+                "أكشن",
+                "دراما",
+                "كوميديا",
+                "خيال علمي",
+                "إثارة",
+                "رعب",
+                "رومانسية",
+                "وثائقي",
+            ]
+            .into_iter()
+            .map(|n| (String::new(), n.to_owned()))
+            .collect()
+        };
+        let cards = cat_items
+            .iter()
+            .map(|(id, name)| {
+                let ico = category_icon(name);
+                if !id.is_empty() {
+                    format!(
+                        "<button class=\"search-cat-card\" type=\"button\" data-search-genre=\"{}\"><span>{}</span>{ico}</button>",
+                        esc(id),
+                        esc(name)
+                    )
+                } else {
+                    format!(
+                        "<button class=\"search-cat-card\" type=\"button\" data-search-query=\"{}\"><span>{}</span>{ico}</button>",
+                        esc(name),
+                        esc(name)
+                    )
+                }
+            })
+            .collect::<String>();
+        html("searchCategoryGrid", &cards);
+    }
     if try_el("searchRecentWrap").is_some() {
         show("searchRecentWrap", !recent.is_empty());
         let chips = recent
@@ -746,6 +855,11 @@ fn sync_catalog_filter_bar(_raw_items: &[Value]) {
         try_el("sortFilterSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
     {
         sort_sel.set_value(&filter.sort);
+    }
+    if let Some(msort_sel) =
+        try_el("mobileSortSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+    {
+        msort_sel.set_value(&filter.sort);
     }
     if let Ok(pills) = document().query_selector_all("[data-filter-edition]") {
         for i in 0..pills.length() {
@@ -1273,7 +1387,9 @@ fn render_library() {
     } else {
         render_grid("libraryGrid", &records);
     }
-    show("clearHistoryBtn", mode == "hist" && !records.is_empty());
+    let show_clear = mode == "hist" && !records.is_empty();
+    show("clearHistoryBtn", show_clear);
+    show("libraryHistoryBar", show_clear);
     if let Some(lib_view) = try_el("libraryView") {
         if let Ok(buttons) = lib_view.query_selector_all("[data-library]") {
             for i in 0..buttons.length() {
@@ -1548,28 +1664,18 @@ fn render_series_detail(series: &Value) {
     }
 
     let edition_switcher = if !is_movie && has_both {
+        let target_ed = if is_dubbed { "original" } else { "dubbed" };
+        let target_url = if is_dubbed { &subbed_url } else { &dubbed_url };
+        let target_lbl = if is_dubbed { "مترجم" } else { "مدبلج" };
+        let target_ico = if is_dubbed { icons::SUBTITLES } else { icons::DUBBED };
         format!(
             "<div class=\"series-edition-slot\" id=\"detailEditionSlot\">\
-                <div class=\"series-edition-tabs pill-group\" data-pill-group=\"detail-edition\" role=\"group\" aria-label=\"النسخة\">\
-                    <span class=\"pill-indicator\" aria-hidden=\"true\"></span>\
-                    <button type=\"button\" class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"original\" data-url=\"{}\" data-title=\"{}\" aria-pressed=\"{}\">\
-                        {} مترجم\
-                    </button>\
-                    <button type=\"button\" class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"dubbed\" data-url=\"{}\" data-title=\"{}\" aria-pressed=\"{}\">\
-                        {} مدبلج\
-                    </button>\
-                </div>\
+                <button type=\"button\" class=\"detail-counterpart-pill\" data-action=\"series-edition\" data-edition=\"{target_ed}\" data-url=\"{}\" data-title=\"{}\">\
+                    {target_ico}<span>{target_lbl}</span>\
+                </button>\
             </div>",
-            if !is_dubbed { " active" } else { "" },
-            esc(&subbed_url),
-            esc(&clean_title),
-            !is_dubbed,
-            icons::SUBTITLES,
-            if is_dubbed { " active" } else { "" },
-            esc(&dubbed_url),
-            esc(&clean_title),
-            is_dubbed,
-            icons::DUBBED
+            esc(target_url),
+            esc(&clean_title)
         )
     } else if !is_movie {
         "<div class=\"series-edition-slot hidden\" id=\"detailEditionSlot\"></div>".to_owned()
@@ -1702,10 +1808,46 @@ fn render_series_detail(series: &Value) {
             esc(&ep_url),
             icons::PLAY
         )
+    } else if let Some(first_ep) = episodes.first() {
+        let first_url = s(first_ep, "url");
+        if !first_url.is_empty() {
+            format!(
+                "<button class=\"series-resume-btn\" data-action=\"episode\" data-url=\"{}\">{}<span>بدء المشاهدة</span></button>",
+                esc(&first_url),
+                icons::PLAY
+            )
+        } else {
+            String::new()
+        }
+    } else if is_movie {
+        format!(
+            "<button class=\"series-resume-btn\" data-action=\"episode\" data-url=\"{}\">{}<span>بدء المشاهدة</span></button>",
+            esc(&series_url),
+            icons::PLAY
+        )
     } else {
         String::new()
     };
 
+    let ep_sort_desc = STATE.with(|st| st.borrow().ep_sort_desc);
+    let ep_sort_label = if ep_sort_desc { "الأحدث أولاً ⇅" } else { "الأقدم أولاً ⇅" };
+    let season_tabs_html = if seasons.len() > 1 {
+        format!(
+            "<div class=\"season-tabs pill-group\" id=\"sheetSeasonTabs\" data-pill-group=\"sheet-season\" role=\"tablist\" aria-label=\"المواسم\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>{tabs}</div>"
+        )
+    } else {
+        String::new()
+    };
+    let ep_search_html = if episodes.len() > 12 {
+        format!(
+            "<label class=\"episode-search\">{}\
+                <input id=\"sheetEpisodeSearch\" type=\"search\" placeholder=\"ابحث عن حلقة\" aria-label=\"ابحث عن حلقة\">\
+            </label>",
+            icons::SEARCH
+        )
+    } else {
+        String::new()
+    };
     let sheet_heading = if is_movie { "تفاصيل الفيلم" } else { "تفاصيل المسلسل" };
     let episode_section = if is_movie {
         let movie_url = s(series, "url");
@@ -1721,39 +1863,45 @@ fn render_series_detail(series: &Value) {
             icons::PLAY
         )
     } else if episodes.is_empty() {
-        "<div class=\"series-episode-heading\"><h5>الحلقات</h5><span>0</span></div>\
+        "<div class=\"series-episode-heading\"><h5>الحلقات (0)</h5></div>\
          <p class=\"empty-note\">لا تتوفر حلقات لهذا المسلسل حالياً.</p>".to_string()
     } else {
         format!(
-            "<div class=\"series-episode-heading\"><h5>الحلقات</h5><span>{}</span></div>\
-            <div class=\"season-tabs pill-group\" id=\"sheetSeasonTabs\" data-pill-group=\"sheet-season\" role=\"tablist\" aria-label=\"المواسم\"><span class=\"pill-indicator\" aria-hidden=\"true\"></span>{tabs}</div>\
-            <label class=\"episode-search\">{}\
-                <input id=\"sheetEpisodeSearch\" type=\"search\" placeholder=\"ابحث عن حلقة\" aria-label=\"ابحث عن حلقة\">\
-            </label>\
+            "<div class=\"series-episode-heading\"><h5>الحلقات ({})</h5><button type=\"button\" class=\"ep-sort-btn\" id=\"epSortBtn\" data-action=\"toggle-ep-sort\">{ep_sort_label}</button></div>\
+            {season_tabs_html}\
+            {ep_search_html}\
             <div class=\"sheet-episode-grid episode-card-list media-grid\" id=\"seriesEpisodeList\" data-season=\"{}\"></div>",
             episodes.len(),
-            icons::SEARCH,
             esc(&active_season)
         )
     };
 
+    let fav_active = is_favorite(series);
+    let fav_ico = if fav_active { icons::HEART_SOLID } else { icons::HEART_OUTLINE };
     open_sheet(
         sheet_heading,
         &format!(
             "<div class=\"series-detail-pane-meta\">\
+                <div class=\"detail-floating-bar\">\
+                    <button type=\"button\" class=\"detail-float-btn\" data-action=\"toggle-detail-fav\" id=\"detailFavBtn\" aria-label=\"المفضلة\" aria-pressed=\"{fav_active}\">{fav_ico}</button>\
+                    <button type=\"button\" class=\"detail-float-btn\" data-action=\"close-detail-sheet\" aria-label=\"رجوع\"><svg class=\"z-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m15 18-6-6 6-6\"/></svg></button>\
+                </div>\
                 <div class=\"series-detail-hero\">\
+                    <div class=\"detail-hero-backdrop\" style=\"background-image:url('{}')\" aria-hidden=\"true\"></div>\
                     <img class=\"series-detail-poster\" src=\"{}\" alt=\"\" referrerpolicy=\"no-referrer\">\
                     <div class=\"series-detail-shade\"></div>\
                     <div class=\"series-detail-info\">\
+                        <h4>{}</h4>\
                         <div class=\"series-badges-row\">\
                             {}{}{}{}\
                         </div>\
-                        <h4>{}</h4>\
+                        {}\
                     </div>\
                 </div>\
-                {}\
-                {}\
-                {}\
+                <div class=\"detail-actions-row\">\
+                    {}\
+                    {}\
+                </div>\
                 <p class=\"series-detail-story\" id=\"seriesStory\">{}</p>\
                 {}\
                 {}\
@@ -1762,14 +1910,15 @@ fn render_series_detail(series: &Value) {
                 {}\
             </div>",
             esc(&poster),
-            ed_pill,
+            esc(&poster),
+            esc(&clean_title),
             year_tag,
             rate_tag,
             duration_tag,
-            esc(&clean_title),
-            edition_switcher,
-            quick_resume_btn,
+            ed_pill,
             genres_html,
+            quick_resume_btn,
+            edition_switcher,
             esc(&s(series, "story")),
             story_toggle,
             actors_html,
@@ -1818,26 +1967,14 @@ fn mount_verified_edition_switcher(current_series: &Value, target_edition: &str,
     if subbed_url.is_empty() || dubbed_url.is_empty() {
         return;
     }
+    let target_lbl = if target_edition == "dubbed" { "مدبلج" } else { "مترجم" };
+    let target_ico = if target_edition == "dubbed" { icons::DUBBED } else { icons::SUBTITLES };
     slot.set_inner_html(&format!(
-        "<div class=\"series-edition-tabs pill-group\" data-pill-group=\"detail-edition\" role=\"group\" aria-label=\"النسخة\">\
-            <span class=\"pill-indicator\" aria-hidden=\"true\"></span>\
-            <button type=\"button\" class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"original\" data-url=\"{}\" data-title=\"{}\" aria-pressed=\"{}\">\
-                {} مترجم\
-            </button>\
-            <button type=\"button\" class=\"series-edition-tab{}\" data-action=\"series-edition\" data-edition=\"dubbed\" data-url=\"{}\" data-title=\"{}\" aria-pressed=\"{}\">\
-                {} مدبلج\
-            </button>\
-        </div>",
-        if !is_dubbed { " active" } else { "" },
-        esc(&subbed_url),
-        esc(&clean_title),
-        !is_dubbed,
-        icons::SUBTITLES,
-        if is_dubbed { " active" } else { "" },
-        esc(&dubbed_url),
-        esc(&clean_title),
-        is_dubbed,
-        icons::DUBBED
+        "<button type=\"button\" class=\"detail-counterpart-pill\" data-action=\"series-edition\" data-edition=\"{target_edition}\" data-url=\"{}\" data-title=\"{}\">\
+            {target_ico}<span>{target_lbl}</span>\
+        </button>",
+        esc(found_url),
+        esc(&clean_title)
     ));
     let _ = slot.class_list().remove_1("hidden");
     pill::sync_now();
@@ -2080,44 +2217,51 @@ fn render_detail_episodes() {
         .and_then(|e| e.dyn_into::<HtmlInputElement>().ok())
         .map(|e| e.value())
         .unwrap_or_default();
-    let series = STATE.with(|state| state.borrow().context.clone());
+    let (series, ep_sort_desc) = STATE.with(|state| {
+        let st = state.borrow();
+        (st.context.clone(), st.ep_sort_desc)
+    });
     let series_url = s(&series, "url");
-    let series_title = s(&series, "title");
     let episodes = series["episodes"].as_array().cloned().unwrap_or_default();
-    let markup = episodes
-        .iter()
+    let mut filtered: Vec<(usize, Value)> = episodes
+        .into_iter()
         .filter(|ep| {
             let ep_season = s(ep, "season");
             (ep_season == season || (ep_season.is_empty() && season == "1"))
                 && search::episode_matches(&s(ep, "title"), &catalogue::episode_number(ep), &query)
         })
         .enumerate()
+        .collect();
+    if ep_sort_desc {
+        filtered.reverse();
+    }
+    let markup = filtered
+        .iter()
         .map(|(index, ep)| {
             let ep_url = s(ep, "url");
             let number = catalogue::episode_number(ep);
-            let pct = episode_progress_pct(&ep_url, &series_url);
-            let sub = if pct.is_some_and(|p| p >= 88) {
-                "تمت المشاهدة".to_owned()
-            } else if let Some(p) = pct.filter(|&p| p >= 3) {
-                format!("شوهد {p}%")
+            let num_val = if number.is_empty() {
+                index + 1
             } else {
-                series_title.clone()
+                number.parse::<usize>().unwrap_or(index + 1)
+            };
+            let padded_num = format!("{num_val:02}");
+            let pct = episode_progress_pct(&ep_url, &series_url);
+            let sub_html = if pct.is_some_and(|p| p >= 88) {
+                "<small>تمت المشاهدة</small>".to_owned()
+            } else if let Some(p) = pct.filter(|&p| p >= 3) {
+                format!("<small>شوهد {p}%</small>")
+            } else {
+                String::new()
             };
             format!(
                 "<button class=\"episode-card sheet-episode-btn\" data-action=\"episode\" data-url=\"{}\" data-index=\"{}\">\
-                  <span class=\"episode-number\">{}</span>\
-                  <span class=\"episode-copy\"><strong>{}</strong><small>{}</small></span>\
+                  <span class=\"episode-number\" dir=\"ltr\">{padded_num}</span>\
+                  <span class=\"episode-copy\"><strong>الحلقة {num_val}</strong>{sub_html}</span>\
                   <span class=\"episode-play\">{}</span>\
                 </button>",
                 esc(&ep_url),
                 index,
-                if number.is_empty() {
-                    (index + 1).to_string()
-                } else {
-                    esc(&number)
-                },
-                esc(&s(ep, "title")),
-                esc(&sub),
                 icons::PLAY
             )
         })
@@ -2150,12 +2294,31 @@ fn click(event: Event) {
         return;
     }
     let Some(button) = target
-        .closest("[data-action],[data-library],[data-pref-display],[data-search-kind],[data-search-query],[data-filter-edition]")
+        .closest("[data-action],[data-library],[data-pref-display],[data-pref-quality],[data-search-kind],[data-search-query],[data-search-genre],[data-filter-edition]")
         .ok()
         .flatten()
     else {
         return;
     };
+    if let Some(genre_id) = button.get_attribute("data-search-genre") {
+        STATE.with(|s| s.borrow_mut().filter.genre = genre_id);
+        search_close();
+        let target_view = STATE.with(|s| s.borrow().last_catalog_view.clone());
+        set_view(&target_view);
+        return;
+    }
+    if let Some(q) = button.get_attribute("data-pref-quality") {
+        if q == "auto" {
+            store("krmzi_quality_mode", "auto");
+            store("krmzi_pref_quality", "");
+        } else {
+            store("krmzi_quality_mode", "manual");
+            store("krmzi_pref_quality", &q);
+        }
+        sync_pref_quality_pills();
+        notify("تم حفظ الجودة الافتراضية");
+        return;
+    }
     if let Some(edition) = button.get_attribute("data-filter-edition") {
         STATE.with(|s| s.borrow_mut().filter.edition = edition);
         render_listing(false);
@@ -2208,6 +2371,29 @@ fn click(event: Event) {
         event.prevent_default();
     }
     match action.as_deref() {
+        Some("close-detail-sheet") => {
+            close_sheet();
+        }
+        Some("toggle-detail-fav") => {
+            let series = STATE.with(|state| state.borrow().context.clone());
+            if !s(&series, "url").is_empty() {
+                toggle_favorite(&series);
+                let active = is_favorite(&series);
+                if let Some(btn) = try_el("detailFavBtn") {
+                    btn.set_inner_html(if active { icons::HEART_SOLID } else { icons::HEART_OUTLINE });
+                    let _ = btn.set_attribute("aria-pressed", &active.to_string());
+                }
+            }
+        }
+        Some("toggle-ep-sort") => {
+            let desc = STATE.with(|state| {
+                let mut st = state.borrow_mut();
+                st.ep_sort_desc = !st.ep_sort_desc;
+                st.ep_sort_desc
+            });
+            text("epSortBtn", if desc { "الأحدث أولاً ⇅" } else { "الأقدم أولاً ⇅" });
+            render_detail_episodes();
+        }
         Some("reset-filters") => {
             STATE.with(|s| {
                 let f = &mut s.borrow_mut().filter;
@@ -2481,6 +2667,27 @@ fn apply_display() {
     }
     let view = current_view();
     show("catalogueTabs", tv || view == "series" || view == "movies");
+    pill::sync_now();
+}
+
+fn sync_pref_quality_pills() {
+    let mode = storage("krmzi_quality_mode").unwrap_or_default();
+    let pref = storage("krmzi_pref_quality").unwrap_or_default();
+    let active_q = if mode == "manual" && !pref.is_empty() {
+        pref
+    } else {
+        "auto".into()
+    };
+    if let Ok(pills) = document().query_selector_all("[data-pref-quality]") {
+        for i in 0..pills.length() {
+            if let Some(pill_el) = pills.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
+                let is_active =
+                    pill_el.get_attribute("data-pref-quality").as_deref() == Some(&active_q);
+                let _ = pill_el.class_list().toggle_with_force("active", is_active);
+                let _ = pill_el.set_attribute("aria-pressed", &is_active.to_string());
+            }
+        }
+    }
     pill::sync_now();
 }
 
@@ -2758,34 +2965,17 @@ pub fn init() {
             load_listing(false, true);
         }
     });
-
-    // Settings web preferences wiring
-    if let Some(sel) =
-        try_el("prefQualitySelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
-    {
-        let mode = storage("krmzi_quality_mode").unwrap_or_default();
-        let pref = storage("krmzi_pref_quality").unwrap_or_default();
-        sel.set_value(if mode == "manual" && !pref.is_empty() {
-            &pref
-        } else {
-            "auto"
-        });
-    }
-    on("prefQualitySelect", "change", |_| {
+    on("mobileSortSelect", "change", |_| {
         if let Some(sel) =
-            try_el("prefQualitySelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
+            try_el("mobileSortSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
         {
-            let v = sel.value();
-            if v == "auto" {
-                store("krmzi_quality_mode", "auto");
-                store("krmzi_pref_quality", "");
-            } else {
-                store("krmzi_quality_mode", "manual");
-                store("krmzi_pref_quality", &v);
-            }
-            notify("تم حفظ الجودة الافتراضية");
+            STATE.with(|s| s.borrow_mut().filter.sort = sel.value());
+            load_listing(false, true);
         }
     });
+
+    // Settings web preferences wiring
+    sync_pref_quality_pills();
     if let Some(sel) =
         try_el("prefSubSizeSelect").and_then(|e| e.dyn_into::<web_sys::HtmlSelectElement>().ok())
     {

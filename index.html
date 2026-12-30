@@ -26,13 +26,13 @@
   <meta name="apple-mobile-web-app-title" content="ZOET">
   <title>ZOET</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon-192.png?v=4.7.0">
-  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.7.0">
+  <link rel="icon" href="icons/icon-192.png?v=4.8.0">
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=4.8.0">
   <link rel="preload" href="fonts/tajawal-5.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/tajawal-1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/tajawal.css">
-  <link rel="stylesheet" href="styles.css?v=4.7.0">
-  <script src="web-gateway.js?v=4.7.0"></script>
+  <link rel="stylesheet" href="styles.css?v=4.8.0">
+  <script src="web-gateway.js?v=4.8.0"></script>
 </head>
 <body>
 <a class="skip-link" href="#contentCanvas">تخطي إلى المحتوى</a>
@@ -48,6 +48,15 @@
         <button type="button" id="tabSeries" class="active" role="tab" aria-selected="true">المسلسلات</button>
         <button type="button" id="tabMovies" role="tab" aria-selected="false">الأفلام</button>
       </nav>
+
+      <select class="filter-select mobile-sort-select" id="mobileSortSelect" aria-label="الترتيب">
+        <option value="desc">الأحدث</option>
+        <option value="r_desc">الأحدث إصداراً</option>
+        <option value="views_desc">الأكثر مشاهدة</option>
+        <option value="stars_desc">الأعلى تقييماً</option>
+        <option value="r_asc">الأقدم</option>
+        <option value="title_asc">أبجدياً</option>
+      </select>
 
       <nav class="tv-rail-nav" id="tvNavActions" aria-label="أدوات التلفزيون">
         <button type="button" class="tv-nav-btn" id="tvLibraryBtn" aria-pressed="false">
@@ -146,15 +155,17 @@
       <div class="library-header-row">
         <div class="segmented-control pill-group" data-pill-group="library" role="tablist" aria-label="أقسام المكتبة">
           <span class="pill-indicator" aria-hidden="true"></span>
-          <button type="button" class="segment-btn active" data-library="hist" role="tab" aria-selected="true">سجل المشاهدة</button>
+          <button type="button" class="segment-btn active" data-library="hist" role="tab" aria-selected="true">السجل</button>
           <button type="button" class="segment-btn" data-library="favs" role="tab" aria-selected="false">المفضلة</button>
         </div>
         <div class="library-header-actions">
-          <button type="button" class="library-clear-btn hidden" id="clearHistoryBtn">مسح السجل</button>
           <button type="button" class="library-settings-btn" id="openSettingsBtn" aria-label="الإعدادات" title="الإعدادات">
             <svg class="z-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           </button>
         </div>
+      </div>
+      <div class="library-history-bar hidden" id="libraryHistoryBar">
+        <button type="button" class="library-clear-btn" id="clearHistoryBtn">مسح السجل</button>
       </div>
       <div class="media-grid" id="libraryGrid"></div>
     </section>
@@ -165,7 +176,7 @@
         <div class="settings-header">
           <div class="settings-header-line">
             <h2>الإعدادات</h2>
-            <span class="version-pill" id="installedVersionText" dir="ltr">v4.7.0</span>
+            <span class="version-pill" id="installedVersionText" dir="ltr">v4.8.0</span>
           </div>
           <p class="settings-desc">تخصيص المشغل والترجمة وإدارة بياناتك المحلية.</p>
         </div>
@@ -190,21 +201,22 @@
 
         <div class="settings-section-label">المشغل والترجمة</div>
         <div class="settings-group">
-          <label class="settings-row settings-row-control" for="prefQualitySelect">
+          <div class="settings-row settings-row-control settings-row-quality">
             <div class="settings-row-info">
               <div>
                 <h3>الجودة الافتراضية</h3>
                 <p class="settings-row-sub">تُختار تلقائياً عند توفرها لكل فيلم أو حلقة.</p>
               </div>
             </div>
-            <select class="filter-select settings-select" id="prefQualitySelect">
-              <option value="auto">تلقائي</option>
-              <option value="2160p">4K</option>
-              <option value="1080p">1080p</option>
-              <option value="720p">720p</option>
-              <option value="480p">480p</option>
-            </select>
-          </label>
+            <div class="quality-pill-group pill-group" id="prefQualityPills" data-pill-group="pref-quality" role="group" aria-label="الجودة الافتراضية">
+              <span class="pill-indicator" aria-hidden="true"></span>
+              <button type="button" class="filter-pill" data-pref-quality="auto" aria-pressed="true">تلقائي</button>
+              <button type="button" class="filter-pill" data-pref-quality="1080p" aria-pressed="false" dir="ltr">1080p</button>
+              <button type="button" class="filter-pill" data-pref-quality="720p" aria-pressed="false" dir="ltr">720p</button>
+              <button type="button" class="filter-pill" data-pref-quality="480p" aria-pressed="false" dir="ltr">480p</button>
+              <button type="button" class="filter-pill" data-pref-quality="360p" aria-pressed="false" dir="ltr">360p</button>
+            </div>
+          </div>
           <label class="settings-row settings-row-control" for="prefSubSizeSelect">
             <div class="settings-row-info">
               <div>
@@ -385,6 +397,12 @@
               <button class="search-clear-hist-btn" id="clearRecentSearchesBtn" type="button" data-action="clear-search-history">مسح</button>
             </div>
             <div class="search-chip-row" id="searchRecentList"></div>
+          </div>
+          <div class="search-recent-section" id="searchCategoriesWrap">
+            <div class="search-section-head">
+              <h3>تصفّح حسب الفئة</h3>
+            </div>
+            <div class="search-category-grid" id="searchCategoryGrid"></div>
           </div>
           <div class="search-recent-section" id="searchQuickWrap">
             <div class="search-section-head">
@@ -585,8 +603,8 @@
 </div>
 <script src="vendor/hls/hls.min.js" defer></script>
 <script type="module">
-import init from './wasm/otium_ui.js?v=4.7.0';
-init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.7.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
+import init from './wasm/otium_ui.js?v=4.8.0';
+init({ module_or_path: './wasm/otium_ui_bg.wasm?v=4.8.0' }).catch(() => { document.getElementById('bootStatus').textContent = 'تعذّر تشغيل التطبيق. أعد فتحه أو تحديث المتصفح.'; });
 </script>
 </body>
 </html>
