@@ -17,9 +17,9 @@
   --accent-soft: rgba(242, 242, 240, 0.12);
   --accent-border: rgba(242, 242, 240, 0.22);
 
-  --badge-dubbed: #e0b45b;
-  --badge-dubbed-bg: rgba(224, 180, 91, 0.14);
-  --badge-dubbed-border: rgba(224, 180, 91, 0.34);
+  --badge-dubbed: #a8bfb8;
+  --badge-dubbed-bg: rgba(95, 166, 155, 0.14);
+  --badge-dubbed-border: rgba(95, 166, 155, 0.34);
 
   --danger: #f05b52;
   --danger-bg: rgba(240, 91, 82, 0.12);
@@ -625,7 +625,7 @@ kbd {
 .continue-copy strong {
   font-size: 11px;
   font-weight: 600;
-  color: rgba(224, 180, 91, 0.90);
+  color: rgba(168, 191, 184, 0.92);
 }
 .continue-copy small {
   font-size: 13.5px;
@@ -659,7 +659,7 @@ kbd {
 .continue-progress > span {
   display: block;
   height: 100%;
-  background: #e0b45b;
+  background: #5fa69b;
   transform-origin: left center;
   transition: transform 320ms var(--ease-out);
 }
